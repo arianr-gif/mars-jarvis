@@ -16,7 +16,7 @@
   let ptt = null;              // { held, tap, buffer, started, timer }
   let restarts = [];
   let state = 'idle';
-  const L = { state: new Set(), cmd: new Set(), transcript: new Set(), error: new Set(), wake: new Set() };
+  const L = { state: new Set(), cmd: new Set(), transcript: new Set(), error: new Set(), wake: new Set(), word: new Set() };
   const fire = (k, ...a) => L[k].forEach((f) => f(...a));
 
   /* ---------- Zustand ---------- */
@@ -219,6 +219,7 @@
         resolve();
       };
       u.onend = fin; u.onerror = fin;
+      u.onboundary = () => fire('word');
       setTimeout(fin, Math.min(40000, 2500 + text.length * 95)); // Sicherheitsnetz
       setTimeout(() => synth.speak(u), 30);
     });

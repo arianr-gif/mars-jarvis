@@ -194,7 +194,7 @@
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) { $('#memJsonMsg').textContent = 'Die oberste Ebene muss ein Objekt sein.'; return; }
     UI.setMemEditing(false);
     Memory.replaceMemory(obj);
-    syncMuteUI(); fillSettings();
+    syncMuteUI(); fillSettings(); mountAvatar();
     toast('Gedächtnis übernommen.', { type: 'ok' });
   });
   $('#resForm').addEventListener('submit', (e) => {
@@ -243,6 +243,7 @@
   }
   function fillSettings() {
     const s = S();
+    $('#setAvatar').value = s.avatar || 'face';
     $('#setWake').value = s.wakeWord;
     $('#setLang').value = s.lang;
     $('#setRate').value = s.rate; $('#rateOut').textContent = Number(s.rate).toFixed(2);
@@ -285,8 +286,15 @@
   });
 
   /* ---------- Start ---------- */
-  $('#reactorHome').innerHTML = UI.reactorSVG();
-  $('#reactorVoice').innerHTML = UI.reactorSVG();
+  function mountAvatar() {
+    const face = S().avatar !== 'reactor' && MJ.Face;
+    ['#reactorHome', '#reactorVoice'].forEach((id) => { $(id).innerHTML = face ? MJ.Face.svg() : UI.reactorSVG(); $(id).classList.toggle('has-face', !!face); });
+    if (MJ.Face) MJ.Face.refresh();
+    UI.voiceState(Voice.state());
+  }
+  mountAvatar();
+  Voice.on('word', () => MJ.Face && MJ.Face.word());
+  $('#setAvatar').addEventListener('change', (e) => { setS({ avatar: e.target.value }); mountAvatar(); });
   if (!Voice.supported) {
     const w = $('#voiceSupport');
     w.hidden = false;

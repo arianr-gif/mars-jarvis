@@ -293,3 +293,15 @@ body[data-voice=awake] .vstate,body[data-voice=ptt] .vstate{color:var(--mars)}
 .transcript .jr{display:block;color:var(--cyan);font-size:19px;margin-top:6px}
 .composer .row{flex-wrap:wrap}
 .composer .row .btn{flex:1 1 auto}
+
+/* ---------- Hologramm-Gesicht ---------- */
+.jface{width:100%;height:100%;overflow:visible}
+.jface .f-iris{fill:var(--cyan);transition:fill .3s}
+.jface .f-mouth{filter:drop-shadow(0 0 4px rgba(95,228,255,.8))}
+.jface .f-scan{animation:fscan 3.2s linear infinite}
+@keyframes fscan{to{transform:translateY(4px)}}
+.jface .f-head{animation:float 6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes float{50%{transform:translateY(-4px)}}
+body[data-voice=awake] .jface .f-iris,body[data-voice=ptt] .jface .f-iris{fill:var(--mars)}
+body[data-voice=awake] .jface .f-mouth,body[data-voice=ptt] .jface .f-mouth{fill:var(--mars2)}
+body[data-voice=speaking] .jface .f-iris{fill:#bff6ff}
