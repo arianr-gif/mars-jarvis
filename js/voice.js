@@ -75,7 +75,7 @@
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
         wakeOn = false; fire('wake', false);
         fire('error', 'Kein Mikrofonzugriff. Erlaube das Mikrofon für diese Seite (Safari: aA-Menü → Website-Einstellungen → Mikrofon) und aktiviere Siri & Diktieren in den iPad-Einstellungen.');
-      } else if (e.error === 'network') fire('error', 'Die Spracherkennung braucht eine Internetverbindung.');
+      } else if (e.error === 'network') { wakeOn = false; fire('wake', false); fire('error', navigator.onLine === false ? 'Kein Internet – die Spracherkennung braucht eine Verbindung.' : 'Dieser Browser hat keinen Spracherkennungsdienst (z. B. Brave, Opera GX oder der Browser in der Claude-App). Öffne Jarvis am PC in Microsoft Edge oder Google Chrome, am iPad in Safari.'); }
       else if (e.error === 'audio-capture') fire('error', 'Kein Mikrofon gefunden.');
     };
     r.onend = () => {
