@@ -372,3 +372,12 @@ body[data-persona=stella] .persona-btn{border-color:var(--mars);color:var(--mars
 .stab{color:var(--dim)}
 input,select,textarea{background:rgba(255,255,255,.04)!important;border-color:var(--line2)!important}
 .reactor-state,.jf-state{color:var(--cyan)!important}
+
+/* ---------- Gesicht auswählen ---------- */
+.avatar-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:8px}
+.ap{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:8px;border-radius:14px;border:1px solid var(--line2);background:rgba(255,255,255,.03);color:var(--ink);text-align:left;transition:.2s}
+.ap img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:#000}
+.ap span{font-weight:700;font-size:15px;line-height:1.15}
+.ap small{display:block;font-weight:500;font-size:12px;color:var(--mute);margin-top:2px}
+.ap:hover{border-color:var(--lilac)}
+.ap[aria-checked=true]{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan),0 0 22px -8px var(--cyan);background:rgba(77,163,255,.08)}

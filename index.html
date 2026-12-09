@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=10">
+<link rel="stylesheet" href="css/style.css?v=11">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body data-voice="idle">
@@ -270,9 +270,15 @@
           <label class="field">Persönlichkeit
             <select id="setPersona"><option value="jarvis">Jarvis (Mann, britisch-trocken)</option><option value="stella">Stella (Frau, samtig-verführerisch)</option></select>
           </label>
-          <label class="field">Gesicht
-            <select id="setAvatar"><option value="pts">Punkte-Kopf</option><option value="holo">Hologramm-Gesicht</option><option value="mesh">3D-Gitterkopf</option><option value="face">3D-Punktgesicht</option><option value="reactor">Arc-Reaktor</option></select>
-          </label>
+          <div class="field">Gesicht
+            <div class="avatar-pick" id="avatarPick" role="radiogroup" aria-label="Gesicht auswählen">
+              <button type="button" class="ap" data-av="reactor" role="radio"><img src="icons/avatars/reactor.png" alt=""><span>Jarvis-Kreis<small>ohne Gesicht</small></span></button>
+              <button type="button" class="ap" data-av="face" role="radio"><img src="icons/avatars/face.png" alt=""><span>Punktgesicht<small>das erste</small></span></button>
+              <button type="button" class="ap" data-av="holo" role="radio"><img src="icons/avatars/holo.png" alt=""><span>Hologramm<small>kantig, mit Projektor</small></span></button>
+              <button type="button" class="ap" data-av="pts" role="radio"><img src="icons/avatars/pts.png" alt=""><span>Punkte-Kopf<small>scharfe Kieferlinie</small></span></button>
+            </div>
+            <select id="setAvatar" hidden><option value="reactor">Jarvis-Kreis</option><option value="face">Punktgesicht</option><option value="holo">Hologramm</option><option value="pts">Punkte-Kopf</option><option value="mesh">Gitterkopf</option></select>
+          </div>
         </div>
         <div class="panel">
           <h3>Zuhören</h3>
@@ -402,20 +408,20 @@
   </div>
 </div>
 
-<script src="js/config.js?v=31"></script>
-<script src="js/util.js?v=31"></script>
-<script src="js/auth.js?v=31"></script>
-<script src="js/drive.js?v=31"></script>
-<script src="js/memory.js?v=31"></script>
-<script src="js/notes.js?v=31"></script>
-<script src="js/tasks.js?v=31"></script>
-<script src="js/voice.js?v=31"></script>
-<script src="js/ai.js?v=31"></script>
-<script src="js/helper.js?v=31"></script>
-<script src="js/agent.js?v=31"></script>
-<script src="js/face.js?v=31"></script>
-<script src="js/commands.js?v=31"></script>
-<script src="js/ui.js?v=31"></script>
-<script src="js/app.js?v=31"></script>
+<script src="js/config.js?v=32"></script>
+<script src="js/util.js?v=32"></script>
+<script src="js/auth.js?v=32"></script>
+<script src="js/drive.js?v=32"></script>
+<script src="js/memory.js?v=32"></script>
+<script src="js/notes.js?v=32"></script>
+<script src="js/tasks.js?v=32"></script>
+<script src="js/voice.js?v=32"></script>
+<script src="js/ai.js?v=32"></script>
+<script src="js/helper.js?v=32"></script>
+<script src="js/agent.js?v=32"></script>
+<script src="js/face.js?v=32"></script>
+<script src="js/commands.js?v=32"></script>
+<script src="js/ui.js?v=32"></script>
+<script src="js/app.js?v=32"></script>
 </body>
 </html>

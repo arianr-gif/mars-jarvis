@@ -479,7 +479,7 @@
   }
   function fillSettings() {
     const s = S();
-    $('#setAvatar').value = s.avatar || 'face';
+    $('#setAvatar').value = s.avatar || 'pts'; markAvatar();
     $('#setWake').value = s.wakeWord;
     $('#setLang').value = s.lang;
     $('#setRate').value = s.rate; $('#rateOut').textContent = Number(s.rate).toFixed(2);
@@ -615,7 +615,10 @@
   if (!S().ptsShown) { setS({ meshShown: true, holoShown: true, ptsShown: true, avatar: 'pts' }); } // neuen Punkte-Kopf einmal aktivieren
   mountAvatar(); applyPersona();
   Voice.on('word', () => MJ.Face && MJ.Face.word());
-  $('#setAvatar').addEventListener('change', (e) => { setS({ avatar: e.target.value }); mountAvatar(); });
+  function markAvatar() { const v = S().avatar || 'pts'; document.querySelectorAll('#avatarPick .ap').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.av === v))); }
+  $('#setAvatar').addEventListener('change', (e) => { setS({ avatar: e.target.value }); mountAvatar(); markAvatar(); });
+  document.querySelectorAll('#avatarPick .ap').forEach((b) => b.addEventListener('click', () => { const sel = $('#setAvatar'); sel.value = b.dataset.av; sel.dispatchEvent(new Event('change')); }));
+  markAvatar();
   const isBrave = !!navigator.brave;
   if (isBrave) {
     const w = $('#voiceSupport');
