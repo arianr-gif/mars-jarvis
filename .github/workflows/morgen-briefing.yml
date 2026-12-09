@@ -1,0 +1,48 @@
+name: Jarvis Morgen-Briefing
+
+on:
+  schedule:
+    # 7:15 Uhr Berlin: Winter = 6:15 UTC, Sommer = 5:15 UTC. Start um :05, das Skript wartet bis 7:15.
+    - cron: "5 5 * * *"
+    - cron: "5 6 * * *"
+  workflow_dispatch:
+    inputs:
+      dry:
+        description: "Nur anzeigen, nicht senden"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: morgen-briefing
+  cancel-in-progress: false
+
+jobs:
+  briefing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet icalendar recurring-ical-events
+      - name: Briefing senden
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          APPLE_CALENDAR_URL: ${{ secrets.APPLE_CALENDAR_URL }}
+          SCHEDULE: ${{ github.event.schedule }}
+          DRY_RUN: ${{ inputs.dry && '1' || '0' }}
+        run: python briefing/morgen.py
+      - name: Chat merken
+        run: |
+          if [ -n "$(git status --porcelain briefing/chat_id.txt)" ]; then
+            git config user.name "Jarvis"
+            git config user.email "jarvis@users.noreply.github.com"
+            git add briefing/chat_id.txt
+            git commit -m "Jarvis: Telegram-Chat gemerkt"
+            git push
+          fi
