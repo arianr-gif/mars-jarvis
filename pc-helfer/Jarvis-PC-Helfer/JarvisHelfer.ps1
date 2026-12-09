@@ -20,6 +20,42 @@ if (-not (Test-Path $TokenFile)) {
 }
 $Token = (Get-Content $TokenFile -Raw).Trim()
 
+# Bildschirm in voller Aufloesung (auch bei Windows-Skalierung)
+try {
+  Add-Type -TypeDefinition 'using System.Runtime.InteropServices; public class JvDpi { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); }'
+  [JvDpi]::SetProcessDPIAware() | Out-Null
+} catch {}
+
+$Shell = New-Object -ComObject WScript.Shell
+
+# Feste Liste erlaubter Aktionen - mehr kann Jarvis nicht ausloesen
+function Do-Action([string]$name) {
+  switch ($name) {
+    'screenshot' {
+      Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+      $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+      $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+      $g = [System.Drawing.Graphics]::FromImage($bmp)
+      $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)
+      $dir = Join-Path ([Environment]::GetFolderPath('MyPictures')) 'Jarvis-Screenshots'
+      if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
+      $file = Join-Path $dir ('Screenshot-' + (Get-Date -Format 'yyyy-MM-dd_HH-mm-ss') + '.png')
+      $bmp.Save($file, [System.Drawing.Imaging.ImageFormat]::Png)
+      $g.Dispose(); $bmp.Dispose()
+      return @{ ok = $true; path = $file }
+    }
+    'volume_up'   { 1..5 | ForEach-Object { $Shell.SendKeys([char]175) }; return @{ ok = $true } }
+    'volume_down' { 1..5 | ForEach-Object { $Shell.SendKeys([char]174) }; return @{ ok = $true } }
+    'mute'        { $Shell.SendKeys([char]173); return @{ ok = $true } }
+    'play_pause'  { $Shell.SendKeys([char]179); return @{ ok = $true } }
+    'next'        { $Shell.SendKeys([char]176); return @{ ok = $true } }
+    'prev'        { $Shell.SendKeys([char]177); return @{ ok = $true } }
+    'lock'        { Start-Process -FilePath 'rundll32.exe' -ArgumentList 'user32.dll,LockWorkStation'; return @{ ok = $true } }
+    'desktop'     { (New-Object -ComObject Shell.Application).ToggleDesktop(); return @{ ok = $true } }
+    default       { return @{ ok = $false; unknown = $true } }
+  }
+}
+
 function Norm([string]$s) { return ($s.ToLower() -replace '[^\p{L}\p{N}]', '') }
 
 function Get-Apps {
@@ -81,7 +117,7 @@ while ($listener.IsListening) {
 
     $path = $req.Url.AbsolutePath.TrimEnd('/')
     if ($path -eq '/ping') {
-      Send $ctx 200 @{ ok = $true; name = 'Jarvis PC-Helfer'; version = 1 }
+      Send $ctx 200 @{ ok = $true; name = 'Jarvis PC-Helfer'; version = 2 }
     }
     elseif ($path -eq '/apps') {
       $list = @(Get-Apps | ForEach-Object { @{ key = $_.key; label = $_.label } })
@@ -101,6 +137,13 @@ while ($listener.IsListening) {
       if ($hit.args) { Start-Process -FilePath $hit.open -ArgumentList $hit.args } else { Start-Process -FilePath $hit.open }
       Write-Host ("  {0}  geoeffnet: {1}" -f (Get-Date -Format 'HH:mm:ss'), $hit.label)
       Send $ctx 200 @{ ok = $true; label = $hit.label }
+    }
+    elseif ($path -eq '/do' -and $req.HttpMethod -eq 'POST') {
+      $reader = New-Object System.IO.StreamReader($req.InputStream, [System.Text.Encoding]::UTF8)
+      $body = $reader.ReadToEnd() | ConvertFrom-Json
+      $res = Do-Action ([string]$body.action)
+      Write-Host ("  {0}  Aktion: {1}" -f (Get-Date -Format 'HH:mm:ss'), $body.action)
+      Send $ctx 200 $res
     }
     else { Send $ctx 404 @{ ok = $false; error = 'not found' } }
   }

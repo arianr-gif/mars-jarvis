@@ -11,6 +11,14 @@ So geht's
    Der Browser fragt evtl. nach Zugriff auf "lokale Netzwerkgeraete": Erlauben.
 5. Das schwarze Fenster offen lassen, solange Jarvis Programme oeffnen soll.
 
+Aktionen (feste Liste im Helfer)
+- "Mach einen Screenshot" (gespeichert in Bilder\Jarvis-Screenshots), "lauter", "leiser", "PC stumm",
+  "Pause", "naechster Titel", "vorheriger Titel", "sperre den PC", "zeig den Desktop".
+- Mehr kann Jarvis nicht ausloesen. (Fenster schliessen gibt es bewusst nicht: Es wuerde Jarvis selbst schliessen.)
+
+Update von einer aelteren Version
+- Nur JarvisHelfer.ps1 ueber die alte Datei kopieren (apps.json und token.txt bleiben), dann START.bat neu starten.
+
 Eigene Programme hinzufuegen
 - apps.json mit dem Editor oeffnen und einen Eintrag nach dem Muster kopieren:
   { "key": "steam", "label": "Steam", "aliases": ["dampf"], "open": "C:\\Program Files (x86)\\Steam\\steam.exe" }

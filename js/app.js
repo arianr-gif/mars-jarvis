@@ -40,6 +40,8 @@
     if (want && want !== (S().persona || 'jarvis')) setPersona(want, { quiet: true });
     const r = Commands.run(text);
     if (r.action === 'open') return openFlow(text, source, r);
+    if (r.action === 'pc') return pcFlow(text, source, r);
+    if (r.action === 'shortcut') return shortcutFlow(text, source, r);
     if (r.unknown && AI.configured()) return askAI(text, source, r.lang);
     if (r.unknown && !aiHinted) { aiHinted = true; r.reply += r.lang === 'en' ? ' Connect an AI in settings and I will answer anything.' : ' Verbinde unter Einstellungen eine KI, dann antworte ich auf alles.'; }
     Memory.addMemory('conversations', { role: 'user', text, source });
@@ -66,6 +68,48 @@
     Voice.speak(r.reply, r.lang).then(() => { if (r.follow && Voice.isWake()) Voice.setAwake(12000); });
   }
 
+  /* ---------- Kurzbefehle (iPad/iPhone) und PC-Aktionen ---------- */
+  function say(text, source, reply, lang, isErr) {
+    Memory.addMemory('conversations', { role: 'user', text, source });
+    Memory.addMemory('conversations', { role: 'jarvis', text: reply });
+    const tr = $('#transcript'); tr.classList.remove('interim');
+    tr.innerHTML = `<span class="you">„${esc(text)}“</span><span class="jr">${esc(reply)}</span>`;
+    if (!$('#view-voice').classList.contains('active') || S().muted || !S().speak) toast(reply, { type: isErr ? 'err' : 'ok' });
+    Voice.speak(reply, lang);
+  }
+  // Ein Webseitenaufruf darf nur nach einer Berührung die Kurzbefehle-App starten → Knopf zum Antippen
+  function offerShortcut(name, label) {
+    toast(label, { type: 'ok', ms: 12000, action: { label: 'Starten', fn: () => { location.href = Helper.shortcutUrl(name); } } });
+  }
+  function shortcutFlow(text, source, r) {
+    const name = r.target;
+    offerShortcut(name, `Kurzbefehl „${name}“`);
+    say(text, source, r.lang === 'en' ? `Tap Start to run the shortcut ${name}.` : `Tippe auf Starten, dann läuft der Kurzbefehl ${name}.`, r.lang);
+  }
+  const PC_REPLY = {
+    screenshot: ['Screenshot gespeichert. Du findest ihn im Ordner Bilder, Jarvis-Screenshots.', 'Screenshot saved in Pictures, Jarvis-Screenshots.'],
+    volume_up: ['Lauter.', 'Louder.'], volume_down: ['Leiser.', 'Quieter.'], mute: ['Ton am PC umgeschaltet.', 'PC sound toggled.'],
+    play_pause: ['Okay.', 'Okay.'], next: ['Nächster Titel.', 'Next track.'], prev: ['Vorheriger Titel.', 'Previous track.'],
+    lock: ['Bildschirm wird gesperrt.', 'Locking the screen.'], desktop: ['Desktop.', 'Desktop.']
+  };
+  async function pcFlow(text, source, r) {
+    const en = r.lang === 'en', act = r.pc;
+    let err = '';
+    if (Helper.configured()) {
+      try {
+        const res = await Helper.doAction(act);
+        if (res && res.ok) return say(text, source, PC_REPLY[act][en ? 1 : 0], r.lang);
+        err = res && res.unknown ? 'Dieser PC-Helfer ist veraltet. Lade ihn in den Einstellungen neu herunter und starte ihn neu.' : 'Das hat nicht geklappt.';
+      } catch (e) { err = e.message; }
+    }
+    if (Helper.isIOS) { // Handy: über Kurzbefehl, z. B. „Jarvis Screenshot“
+      const nm = 'Jarvis ' + ({ screenshot: 'Screenshot', volume_up: 'Lauter', volume_down: 'Leiser', mute: 'Stumm', play_pause: 'Pause', next: 'Weiter', prev: 'Zurück', lock: 'Sperren', desktop: 'Home' }[act]);
+      offerShortcut(nm, `Kurzbefehl „${nm}“`);
+      return say(text, source, `Tippe auf Starten, dann läuft der Kurzbefehl ${nm}. Den legst du einmal in der Kurzbefehle-App an.`, r.lang);
+    }
+    say(text, source, err || 'Dafür brauche ich den PC-Helfer. Verbinde ihn in den Einstellungen.', r.lang, true);
+  }
+
   /* ---------- Programme / Seiten öffnen (PC-Helfer, sonst Webseite) ---------- */
   async function openFlow(text, source, r) {
     const en = r.lang === 'en', name = r.target;
@@ -82,6 +126,10 @@
         const opened = window.open(w.url, '_blank', 'noopener');
         if (!opened) toast(`${w.label} öffnen`, { type: 'ok', action: { label: 'Öffnen', fn: () => window.open(w.url, '_blank', 'noopener') }, ms: 9000 });
         reply = en ? `Opening ${w.label}.` : `Ich öffne ${w.label}.`;
+      } else if (Helper.isIOS && !Helper.configured()) { // Handy: Kurzbefehl „Öffne <Name>“ (Aktion „App öffnen“)
+        const nm = 'Öffne ' + cap(name);
+        offerShortcut(nm, `Kurzbefehl „${nm}“`);
+        reply = `Tippe auf Starten, dann öffnet der Kurzbefehl ${nm} die App. Den legst du einmal in der Kurzbefehle-App an.`;
       } else if (!helperErr && AI.configured()) {
         return askAI(text, source, r.lang); // kein Programm gemeint → ganz normal die KI fragen
       } else {

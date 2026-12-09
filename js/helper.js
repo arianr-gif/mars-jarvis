@@ -51,6 +51,9 @@
     setToken, webUrl,
     ping: () => call('/ping'),
     apps: () => call('/apps'),
-    open: (name) => call('/open', { name })
+    open: (name) => call('/open', { name }),
+    doAction: (action) => call('/do', { action }),
+    isIOS: /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
+    shortcutUrl: (name) => 'shortcuts://run-shortcut?name=' + encodeURIComponent(name)
   };
 })();

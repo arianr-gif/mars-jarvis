@@ -203,6 +203,20 @@
     [rx('^(?:öffne|geh(?:e)? zu(?:r|m)?|zeig(?:e)?|wechsle zu(?:r|m)?)(?: die| den| das)? (start(?:seite)?|home|notizen|aufgaben|gedächtnis|speicher|sprachkonsole|konsole|einstellungen)$'), (m) => nav(m[1])],
     [rx('^(?:open|go to|show)(?: the)? (home|notes|tasks|memory|voice console|voice|console|settings)$'), (m) => nav(m[1])],
 
+    // Handy: Kurzbefehl starten
+    [rx('^(?:starte |führe |fuehre |run )?(?:kurzbefehl|shortcut)(?: aus)? (.+)$'), (m) => ({ action: 'shortcut', target: clean(m[1]), reply: '' })],
+
+    // PC steuern (feste Liste im PC-Helfer)
+    [rx('^(?:(?:mach|mache|nimm|erstelle|take|make)(?: (?:einen|ein|mir|a|bitte))* )?(?:screenshot|bildschirmfoto|bildschirmaufnahme)(?: bitte)?$'), () => ({ action: 'pc', pc: 'screenshot', reply: '' })],
+    [rx('^(?:lauter|mach (?:es |den ton )?lauter|lautstärke (?:hoch|erhöhen)|volume up|louder)$'), () => ({ action: 'pc', pc: 'volume_up', reply: '' })],
+    [rx('^(?:leiser|mach (?:es |den ton )?leiser|lautstärke (?:runter|verringern|senken)|volume down|quieter)$'), () => ({ action: 'pc', pc: 'volume_down', reply: '' })],
+    [rx('^(?:pc|computer|rechner)(?: ton)? (?:stumm|aus)(?:schalten)?$'), () => ({ action: 'pc', pc: 'mute', reply: '' })],
+    [rx('^(?:pause|pausiere|pausieren|musik (?:pause|pausieren)|pausiere (?:die |das )?(?:musik|video)|(?:musik|video) (?:weiter|fortsetzen|abspielen)|abspielen|fortsetzen)$'), () => ({ action: 'pc', pc: 'play_pause', reply: '' })],
+    [rx('^(?:nächster|nächstes|naechster|naechstes|nächsten|skip|überspringe?)(?: (?:song|lied|titel|track))?$'), () => ({ action: 'pc', pc: 'next', reply: '' })],
+    [rx('^(?:vorheriger|vorheriges|vorherigen|letzter|letztes)(?: (?:song|lied|titel|track))$'), () => ({ action: 'pc', pc: 'prev', reply: '' })],
+    [rx('^(?:sperr(?:e)?|lock)(?: (?:den |the )?(?:pc|computer|bildschirm|rechner|screen))?$'), () => ({ action: 'pc', pc: 'lock', reply: '' })],
+    [rx('^(?:zeig(?:e)?(?: mir)? (?:den )?desktop|show (?:the )?desktop)$'), () => ({ action: 'pc', pc: 'desktop', reply: '' })],
+
     // Programme, Spiele und Webseiten öffnen (über den PC-Helfer oder als Webseite)
     [rx('^(?:öffne|oeffne|starte|start|spiele?|open|launch|play)(?: (?:mir|das|die|den|the|spiel))* (.+?)(?: (?:spielen|starten|öffnen|auf))?$'), (m) => ({ action: 'open', target: clean(m[1]), reply: '' })]
   ];
