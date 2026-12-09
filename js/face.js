@@ -43,18 +43,18 @@
   const jawAt = (x, y) => Math.min(1, Math.max(0, (MY - 0.02 - y) / 0.09)) * Math.max(0, 1 - (Math.abs(x) / 0.44) ** 2);
   let G = null, mode = 'dots';
   const HB = 1.0, HC = 0.86; let HA = 0.74;                       // Halbachsen: Breite, Höhe, Tiefe
-  const VAR = { jarvis: { jaw: 0.42, tri: true, eye: 1.08, ha: 0.72 }, stella: { jaw: 0.3, tri: false, eye: 1, ha: 0.76 } };
+  const VAR = { jarvis: { jaw: 0.27, tri: false, eye: 1, ha: 0.77, nose: 1.15, brow: 1.3, lip: 0.9 }, stella: { jaw: 0.44, tri: true, eye: 1.18, ha: 0.71, nose: 0.8, brow: 0.8, lip: 1.25 } };
   let V = VAR.jarvis;
   const narrow = (y) => (y < -0.1 ? 1 - V.jaw * Math.pow(Math.min(1, (-y - 0.1) / 0.9), 1.45) : 1 - 0.06 * Math.max(0, y - 0.55) / 0.45);
   function bumps(x, y) {                                       // Gesichtsrelief (nur vorne)
-    return 0.24 * g2(x, y, 0, -0.1, 0.06, 0.16) + 0.1 * g2(x, y, 0, -0.26, 0.075, 0.055)          // Nasenrücken, Spitze
+    return V.nose * (0.24 * g2(x, y, 0, -0.1, 0.06, 0.16) + 0.1 * g2(x, y, 0, -0.26, 0.075, 0.055))          // Nasenrücken, Spitze
       + 0.035 * (g2(x, y, -0.07, -0.3, 0.035, 0.03) + g2(x, y, 0.07, -0.3, 0.035, 0.03))           // Nasenflügel
       - 0.1 * (g2(x, y, -0.29, 0.13, 0.11, 0.075) + g2(x, y, 0.29, 0.13, 0.11, 0.075))             // Augenhöhlen
       + 0.035 * (g2(x, y, -0.29, 0.13, 0.07, 0.04) + g2(x, y, 0.29, 0.13, 0.07, 0.04))             // Augäpfel
-      + 0.085 * (g2(x, y, -0.27, 0.27, 0.17, 0.045) + g2(x, y, 0.27, 0.27, 0.17, 0.045))           // Brauenbogen
+      + 0.085 * V.brow * (g2(x, y, -0.27, 0.27, 0.17, 0.045) + g2(x, y, 0.27, 0.27, 0.17, 0.045))           // Brauenbogen
       + 0.06 * (g2(x, y, -0.42, -0.06, 0.11, 0.1) + g2(x, y, 0.42, -0.06, 0.11, 0.1))              // Wangenknochen
       - 0.03 * (g2(x, y, -0.36, -0.36, 0.1, 0.12) + g2(x, y, 0.36, -0.36, 0.1, 0.12))              // Wangen leicht eingefallen
-      + 0.05 * g2(x, y, 0, -0.44, 0.15, 0.035) + 0.045 * g2(x, y, 0, -0.56, 0.14, 0.035)           // Ober-/Unterlippe
+      + V.lip * (0.05 * g2(x, y, 0, -0.44, 0.15, 0.035) + 0.045 * g2(x, y, 0, -0.56, 0.14, 0.035))           // Ober-/Unterlippe
       + 0.03 * g2(x, y, 0, -0.37, 0.03, 0.04)                                                       // Philtrum
       + 0.05 * g2(x, y, 0, -0.82, 0.16, 0.07);                                                     // Kinn
   }
