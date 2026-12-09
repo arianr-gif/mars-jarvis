@@ -232,6 +232,9 @@
     [rx('^(?:schließe|schliesse|schließ|beende|close|quit|kill)(?: (?:das|die|den|mir|the|spiel|programm|app))* (.+)$'), (m) => ({ action: 'close', target: clean(m[1]), reply: '' })],
 
     // Programme, Spiele und Webseiten öffnen (über den PC-Helfer oder als Webseite)
+    [rx('^(?:mir |mal |bitte )*(?:das |die |den |mein(?:e|en)? )?(.+?) (?:öffnen|oeffnen|starten|aufmachen|anmachen|zocken)$'), (m) => ({ action: 'open', target: clean(m[1]), reply: '' })],
+    [rx('^(?:mach|mache)(?: (?:mir|mal|bitte))* (?:das |die |den )?(.+?) (?:auf|an)$'), (m) => ({ action: 'open', target: clean(m[1]), reply: '' })],
+    [rx('^(?:geh|gehe) (?:auf|zu|in) (.+)$'), (m) => ({ action: 'open', target: clean(m[1]), reply: '' })],
     [rx('^(?:öffne|oeffne|starte|start|spiele?|open|launch|play)(?: (?:mir|das|die|den|the|spiel))* (.+?)(?: (?:spielen|starten|öffnen|auf))?$'), (m) => ({ action: 'open', target: clean(m[1]), reply: '' })]
   ];
 
@@ -244,7 +247,7 @@
     // Aktivierungswort und Füllwörter am Anfang entfernen (auch bei getippten Befehlen)
     const w = (S().wakeWord || 'jarvis').toLowerCase();
     t = t.replace(new RegExp(`^(?:(?:hey|hallo|ok|okay)\\s+)?(?:${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|jarvis|stella)[\\s,.:;!?-]*`, 'i'), '');
-    t = t.replace(/^(?:bitte|please|kannst du|könntest du|can you|could you)\s+/i, '').replace(/\s+(?:bitte|please)$/i, '');
+    t = t.replace(/^(?:bitte|please|kannst du|könntest du|kannst du mal|can you|could you)\s+/i, '').replace(/^(?:mal|bitte)\s+/i, '').replace(/\s+(?:bitte|please)$/i, '');
     return t.replace(/[.!?。]+$/, '').trim();
   }
 
