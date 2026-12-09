@@ -1,142 +1,199 @@
-/* Mars Jarvis – Hologramm-Gesicht
-   Blinzelt, folgt Finger/Maus mit den Augen, leuchtet beim Zuhören,
-   bewegt beim Sprechen den Mund (Equalizer, synchron zu den gesprochenen Wörtern). */
+/* Mars Jarvis – 3D-Punktgesicht
+   Ein Gesicht aus ~2500 leuchtenden Punkten, perspektivisch in 3D gerendert (Canvas).
+   Dreht den Kopf leicht, folgt Finger/Maus, blinzelt, Augen werden beim Zuhören orange,
+   Kiefer und Lippen bewegen sich beim Sprechen synchron zu den Wörtern. */
 (function () {
   const MJ = (window.MJ = window.MJ || {});
-  let fid = 0, faces = [], running = false;
-  let amp = 0, pulse = 0;
-  const look = { x: 0, y: 0 }, lookT = { x: 0, y: 0 };
-  let lastPointer = 0, nextDrift = 0;
-  let blinkStart = 0, nextBlink = performance.now() + 2500;
-  const BARS = 13, PROFILE = Array.from({ length: BARS }, (_, i) => Math.sin(((i + 0.5) / BARS) * Math.PI) ** 0.8);
   const reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const EYES = [[-0.29, 0.14], [0.29, 0.14]], ERX = 0.13, ERY = 0.05, MY = -0.5, MW = 0.2;
 
-  function svg() {
-    const g = 'jf' + (++fid);
-    const head = 'M200 66 C276 66 312 128 310 196 C308 252 290 298 258 332 C238 352 220 362 200 362 C180 362 162 352 142 332 C110 298 92 252 90 196 C88 128 124 66 200 66 Z';
-    const ticks = Array.from({ length: 24 }, (_, i) => {
-      const a = (i * 15 * Math.PI) / 180, r1 = i % 2 ? 186 : 180, r2 = 194;
-      return `<line x1="${(200 + Math.cos(a) * r1).toFixed(1)}" y1="${(200 + Math.sin(a) * r1).toFixed(1)}" x2="${(200 + Math.cos(a) * r2).toFixed(1)}" y2="${(200 + Math.sin(a) * r2).toFixed(1)}"/>`;
-    }).join('');
-    const bars = Array.from({ length: BARS }, (_, i) => `<rect class="f-bar" x="${(200 - (BARS * 9) / 2 + i * 9 + 1.5).toFixed(1)}" y="296" width="6" height="4" rx="3"/>`).join('');
-    const eye = (cx, side) => `
-      <g transform="translate(${cx} 200)">
-        <path d="M-34 0 Q0 -22 34 0 Q0 22 -34 0Z" fill="url(#${g}eg)" stroke="#5fe4ff" stroke-opacity=".5" stroke-width="1"/>
-        <g class="f-lid" data-side="${side}">
-          <clipPath id="${g}c${side}"><path d="M-34 0 Q0 -22 34 0 Q0 22 -34 0Z"/></clipPath>
-          <g clip-path="url(#${g}c${side})">
-            <g class="f-iris-g">
-              <circle class="f-iris" r="12"/>
-              <circle r="12" fill="none" stroke="#e8fbff" stroke-opacity=".5" stroke-dasharray="2 3"/>
-              <circle r="5" fill="#02121c"/>
-              <circle cx="4" cy="-4" r="2.4" fill="#fff" fill-opacity=".9"/>
-            </g>
-          </g>
-          <path d="M-34 0 Q0 -22 34 0" fill="none" stroke="#bff6ff" stroke-width="2" stroke-linecap="round"/>
-        </g>
-      </g>`;
-    return `<svg class="jface" viewBox="0 0 400 400" role="img" aria-label="Gesicht von Jarvis">
-      <defs>
-        <radialGradient id="${g}bg" cx="50%" cy="42%" r="60%"><stop offset="0" stop-color="#5fe4ff" stop-opacity=".22"/><stop offset=".7" stop-color="#5fe4ff" stop-opacity=".05"/><stop offset="1" stop-color="#5fe4ff" stop-opacity="0"/></radialGradient>
-        <radialGradient id="${g}eg"><stop offset="0" stop-color="#0b3346"/><stop offset="1" stop-color="#03141e"/></radialGradient>
-        <pattern id="${g}sl" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="1.2" fill="#5fe4ff" fill-opacity=".14"/></pattern>
-        <clipPath id="${g}hc"><path d="${head}"/></clipPath>
-        <filter id="${g}gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-      </defs>
-      <g class="r r1" fill="none" stroke="#5fe4ff" stroke-opacity=".7" stroke-width="2">${ticks}<circle cx="200" cy="200" r="196" stroke-opacity=".25" stroke-width="1"/></g>
-      <g class="r r2" fill="none"><circle class="acc" cx="200" cy="200" r="172" stroke="#ff6a3d" stroke-width="3" stroke-dasharray="36 230" stroke-linecap="round"/>
-        <circle cx="200" cy="200" r="172" stroke="#5fe4ff" stroke-opacity=".35" stroke-width="1.5" stroke-dasharray="4 8"/></g>
-      <circle class="f-aura" cx="200" cy="205" r="160" fill="url(#${g}bg)"/>
-      <g class="f-head" filter="url(#${g}gl)">
-        <g clip-path="url(#${g}hc)">
-          <rect x="80" y="60" width="240" height="310" fill="#04202e" fill-opacity=".55"/>
-          <rect class="f-scan" x="80" y="60" width="240" height="310" fill="url(#${g}sl)"/>
-          <g fill="none" stroke="#5fe4ff" stroke-opacity=".18" stroke-width="1">
-            <path d="M200 66 C150 120 140 270 200 362"/><path d="M200 66 C250 120 260 270 200 362"/>
-            <path d="M200 66 C115 130 110 260 175 352"/><path d="M200 66 C285 130 290 260 225 352"/>
-            <path d="M92 150 Q200 128 308 150"/><path d="M90 250 Q200 272 310 250"/>
-          </g>
-        </g>
-        <path d="${head}" fill="none" stroke="#5fe4ff" stroke-width="2.2" stroke-opacity=".9"/>
-        <path class="f-brow" d="M122 166 Q156 148 186 162" fill="none" stroke="#bff6ff" stroke-width="3" stroke-linecap="round"/>
-        <path class="f-brow" d="M278 166 Q244 148 214 162" fill="none" stroke="#bff6ff" stroke-width="3" stroke-linecap="round"/>
-        ${eye(156, 'l')}${eye(244, 'r')}
-        <path d="M200 214 L190 262 Q200 268 210 262" fill="none" stroke="#5fe4ff" stroke-opacity=".55" stroke-width="1.6" stroke-linejoin="round"/>
-        <path d="M120 236 Q132 266 156 280" fill="none" stroke="#5fe4ff" stroke-opacity=".22"/><path d="M280 236 Q268 266 244 280" fill="none" stroke="#5fe4ff" stroke-opacity=".22"/>
-        <g class="f-mouth" fill="#5fe4ff">${bars}</g>
-      </g>
-      <text class="reactor-state" x="200" y="392" text-anchor="middle">Bereit</text>
-    </svg>`;
+  let P = null, views = [], running = false;
+  let amp = 0, pulse = 0, openS = 0;
+  const look = { x: 0, y: 0 }, lookT = { x: 0, y: 0 };
+  let lastPointer = 0, nextDrift = 0, blinkStart = -1e9, nextBlink = performance.now() + 2500;
+
+  /* ---------- Kopfform ---------- */
+  function halfW(y) {
+    if (y >= 1 || y <= -1) return 0;
+    let w = 0.74 * Math.pow(1 - y * y, y > 0 ? 0.3 : 0.5);
+    if (y < -0.15) w *= 1 - 0.38 * Math.pow((-y - 0.15) / 0.85, 1.3);
+    return w;
+  }
+  const g2 = (x, y, cx, cy, sx, sy) => Math.exp(-((x - cx) ** 2 / (2 * sx * sx) + (y - cy) ** 2 / (2 * sy * sy)));
+  function shell(x, y) {
+    const w = halfW(y) || 1e-3, u = x / w;
+    return 0.62 * Math.sqrt(Math.max(0, 1 - u * u)) * Math.sqrt(Math.max(0, 1 - y * y * 0.55));
+  }
+  function depth(x, y) {
+    let z = shell(x, y);
+    z += 0.26 * g2(x, y, 0, -0.12, 0.06, 0.15);                                   // Nasenrücken
+    z += 0.11 * g2(x, y, 0, -0.27, 0.06, 0.05);                                   // Nasenspitze
+    z -= 0.09 * (g2(x, y, -0.29, 0.13, 0.12, 0.08) + g2(x, y, 0.29, 0.13, 0.12, 0.08)); // Augenhöhlen
+    z += 0.05 * (g2(x, y, -0.28, 0.27, 0.16, 0.04) + g2(x, y, 0.28, 0.27, 0.16, 0.04)); // Brauenbogen
+    z += 0.05 * (g2(x, y, -0.4, -0.12, 0.12, 0.12) + g2(x, y, 0.4, -0.12, 0.12, 0.12)); // Wangen
+    z += 0.05 * g2(x, y, 0, -0.5, 0.15, 0.06);                                    // Lippen
+    z += 0.05 * g2(x, y, 0, -0.82, 0.12, 0.07);                                   // Kinn
+    return z;
   }
 
-  function collect() {
-    faces = Array.from(document.querySelectorAll('.jface')).map((el) => ({
-      el,
-      lids: el.querySelectorAll('.f-lid'),
-      irises: el.querySelectorAll('.f-iris-g'),
-      bars: el.querySelectorAll('.f-bar'),
-      brows: el.querySelectorAll('.f-brow'),
-      aura: el.querySelector('.f-aura')
-    }));
-    if (faces.length && !running) { running = true; requestAnimationFrame(frame); }
+  /* ---------- Punkte erzeugen (einmal) ---------- */
+  function build() {
+    const pts = [];
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const jawW = (x, y) => Math.min(1, Math.max(0, (MY - 0.02 - y) / 0.09)) * Math.max(0, 1 - (Math.abs(x) / 0.44) ** 2);
+    const step = 0.03;
+    for (let y = -1; y <= 1; y += step) {
+      for (let x = -0.8; x <= 0.8; x += step) {
+        const jx = x + (rnd() - 0.5) * step * 0.85, jy = y + (rnd() - 0.5) * step * 0.85;
+        if (Math.abs(jx) >= halfW(jy)) continue;
+        let hole = false;
+        for (const [ex, ey] of EYES) if (((jx - ex) / ERX) ** 2 + ((jy - ey) / ERY) ** 2 < 1.15) hole = true;
+        if (Math.abs(jx) < MW * 0.96 && Math.abs(jy - MY) < 0.02) hole = true;
+        if (!hole) pts.push({ x: jx, y: jy, z: depth(jx, jy), t: 0, j: jawW(jx, jy) });
+        if (rnd() < 0.32) pts.push({ x: jx, y: jy, z: -shell(jx, jy) * 0.92, t: 9, j: 0 }); // Hinterkopf
+      }
+    }
+    EYES.forEach(([ex, ey], e) => {
+      for (let k = 0; k <= 26; k++) {
+        const a = (k / 26) * Math.PI, x = ex + ERX * Math.cos(a);
+        pts.push({ x, y: ey + ERY * Math.sin(a) * 1.05, z: depth(x, ey) + 0.02, t: 1, e });
+        pts.push({ x, y: ey - ERY * Math.sin(a) * 0.8, z: depth(x, ey) + 0.02, t: 2, e });
+      }
+      for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2; pts.push({ x: ex + 0.036 * Math.cos(a), y: ey + 0.036 * Math.sin(a), z: depth(ex, ey) + 0.03, t: 3, e }); }
+      for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; pts.push({ x: ex + 0.014 * Math.cos(a), y: ey + 0.014 * Math.sin(a), z: depth(ex, ey) + 0.035, t: 3, e }); }
+      for (let k = 0; k <= 16; k++) {
+        const f = k / 16, x = ex + (f - 0.5) * 0.3 * (e ? 1 : -1) * -1, y = ey + 0.12 + 0.035 * Math.sin(f * Math.PI) - (e ? f : 1 - f) * 0.01;
+        pts.push({ x, y, z: depth(x, y) + 0.02, t: 4 });
+      }
+    });
+    for (let k = 0; k <= 14; k++) { const y = 0.06 - k * 0.022; pts.push({ x: 0, y, z: depth(0, y) + 0.01, t: 7 }); }
+    for (let k = 0; k <= 10; k++) { const a = Math.PI * (0.15 + 0.7 * k / 10), x = 0.075 * Math.cos(a) * (k < 5 ? -1 : 1), y = -0.3 + 0.03 * Math.sin(a); pts.push({ x: (k < 5 ? -1 : 1) * Math.abs(0.03 + 0.05 * Math.sin(a)), y, z: depth(x, y) + 0.01, t: 7 }); }
+    for (let k = 0; k <= 28; k++) {
+      const x = -MW + (k / 28) * MW * 2, q = 1 - (x / MW) ** 2;
+      pts.push({ x, y: MY + 0.018 + 0.016 * q + 0.008 * Math.cos(x * 28) * q, z: depth(x, MY) + 0.02, t: 5 });
+      pts.push({ x, y: MY - 0.018 - 0.028 * q, z: depth(x, MY) + 0.02, t: 6, j: 1 });
+    }
+    for (let k = 0; k < 46; k++) pts.push({ a: rnd() * Math.PI * 2, r: 1.0 + rnd() * 0.3, y: (rnd() - 0.5) * 1.6, sp: 0.00012 + rnd() * 0.00018, t: 8 }); // schwebende Teilchen
+    return pts;
+  }
+
+  /* ---------- Leuchtpunkte als Sprites ---------- */
+  function sprite(rgb) {
+    const c = document.createElement('canvas'); c.width = c.height = 32;
+    const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+    g.addColorStop(0, `rgba(255,255,255,1)`); g.addColorStop(0.22, `rgba(${rgb},1)`); g.addColorStop(0.55, `rgba(${rgb},.28)`); g.addColorStop(1, `rgba(${rgb},0)`);
+    x.fillStyle = g; x.fillRect(0, 0, 32, 32); return c;
+  }
+  let SPR = null;
+
+  /* ---------- Einbinden ---------- */
+  function svg() { return '<div class="jf3"><canvas aria-label="3D-Gesicht von Jarvis" role="img"></canvas><div class="reactor-state jf-state">Bereit</div></div>'; }
+
+  function refresh() {
+    if (!P) P = build();
+    if (!SPR) SPR = { c: sprite('95,228,255'), o: sprite('255,106,61'), w: sprite('220,250,255') };
+    views.forEach((v) => v.ro && v.ro.disconnect());
+    views = Array.from(document.querySelectorAll('.jf3 canvas')).map((cv) => {
+      const v = { cv, ctx: cv.getContext('2d'), w: 0, h: 0, dpr: 1 };
+      const fit = () => { const r = cv.getBoundingClientRect(); v.dpr = Math.min(window.devicePixelRatio || 1, 2); v.w = r.width; v.h = r.height; cv.width = Math.max(1, r.width * v.dpr); cv.height = Math.max(1, r.height * v.dpr); };
+      v.ro = new ResizeObserver(fit); v.ro.observe(cv); fit();
+      return v;
+    });
+    if (views.length && !running) { running = true; requestAnimationFrame(frame); }
   }
 
   function frame(now) {
-    if (!faces.length) { running = false; return; }
-    if (!document.hidden) draw(now);
+    if (!views.length) { running = false; return; }
+    if (!document.hidden) { step(now); for (const v of views) if (v.cv.offsetParent && v.w > 10) draw(v, now); }
     requestAnimationFrame(frame);
   }
 
-  function draw(now) {
-    const st = document.body.dataset.voice || 'idle';
-    const speaking = st === 'speaking', alert = st === 'awake' || st === 'ptt', listening = st === 'listening';
-
-    // Mund: Sprechen = Grundbewegung + Wortimpulse
-    let tgt = 0;
-    if (speaking) tgt = 0.35 + 0.3 * Math.abs(Math.sin(now * 0.017)) * Math.abs(Math.sin(now * 0.0071 + 1)) + pulse;
+  let lid = 1, st = 'idle';
+  function step(now) {
+    st = document.body.dataset.voice || 'idle';
+    const speaking = st === 'speaking', alert = st === 'awake' || st === 'ptt';
+    const tgt = speaking ? 0.3 + 0.35 * Math.abs(Math.sin(now * 0.017)) * Math.abs(Math.sin(now * 0.0071 + 1)) + pulse : 0;
     pulse *= 0.9;
-    amp += (Math.min(tgt, 1.2) - amp) * (speaking ? 0.35 : 0.15);
-
-    // Blick: folgt Finger/Maus, sonst langsames Umherschauen
+    amp += (Math.min(tgt, 1.1) - amp) * (speaking ? 0.35 : 0.15);
+    openS += ((speaking ? amp : alert ? 0.12 : 0) - openS) * 0.3;
     if (now - lastPointer > 2500 && now > nextDrift) {
-      lookT.x = alert ? 0 : (Math.random() * 2 - 1) * 0.7;
-      lookT.y = alert ? 0 : (Math.random() * 2 - 1) * 0.4;
+      lookT.x = alert ? 0 : (Math.random() * 2 - 1) * 0.6; lookT.y = alert ? 0 : (Math.random() * 2 - 1) * 0.35;
       nextDrift = now + 1800 + Math.random() * 2800;
     }
-    look.x += (lookT.x - look.x) * 0.12; look.y += (lookT.y - look.y) * 0.12;
+    look.x += (lookT.x - look.x) * 0.06; look.y += (lookT.y - look.y) * 0.06;
+    if (now > nextBlink) { blinkStart = now; nextBlink = now + 2200 + Math.random() * 4200; if (Math.random() < 0.18) nextBlink = now + 280; }
+    const b = (now - blinkStart) / 180;
+    lid = reduced ? 1 : Math.max(0.05, b >= 0 && b <= 1 ? Math.abs(1 - b * 2) : 1) * (alert ? 1.15 : 1);
+  }
 
-    // Blinzeln
-    if (now > nextBlink) { blinkStart = now; nextBlink = now + 2200 + Math.random() * 4200; if (Math.random() < 0.18) nextBlink = now + 260; }
-    const b = (now - blinkStart) / 170;
-    let lid = b >= 0 && b <= 1 ? Math.abs(1 - b * 2) : 1;
-    lid = Math.max(0.06, lid) * (alert ? 1.12 : 1);
-    if (reduced) lid = 1;
+  function draw(v, now) {
+    const { ctx, dpr } = v, W = v.w, H = v.h, cx = W / 2, cy = H * 0.5, R = Math.min(W, H) * 0.36;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+    const speaking = st === 'speaking', alert = st === 'awake' || st === 'ptt';
 
-    const ix = (look.x * 11).toFixed(2), iy = (look.y * 5).toFixed(2);
-    const browY = alert ? -5 : listening ? -2 : speaking ? -1.5 * Math.sin(now * 0.006) : 0;
-    for (const f of faces) {
-      f.lids.forEach((l) => l.setAttribute('transform', `scale(1 ${lid.toFixed(3)})`));
-      f.irises.forEach((i) => i.setAttribute('transform', `translate(${ix} ${iy})`));
-      f.brows.forEach((br) => br.setAttribute('transform', `translate(0 ${browY.toFixed(2)})`));
-      f.bars.forEach((r, i) => {
-        const jitter = speaking ? 0.55 + 0.45 * Math.sin(now * 0.03 + i * 1.7) : 1;
-        const idle = listening || alert ? 3 + 2.5 * Math.abs(Math.sin(now * 0.004 + i * 0.5)) : 3;
-        const h = Math.max(idle, amp * 46 * PROFILE[i] * jitter);
-        r.setAttribute('height', h.toFixed(1));
-        r.setAttribute('y', (298 - h / 2).toFixed(1));
-      });
-      if (f.aura) f.aura.setAttribute('r', (160 + (speaking ? amp * 10 : alert ? 8 : 0)).toFixed(1));
+    // HUD-Ring aus Punkten
+    const rr = Math.min(W, H) * 0.47, rot = reduced ? 0 : now * 0.00008;
+    for (let k = 0; k < 96; k++) {
+      const a = (k / 96) * Math.PI * 2 + rot, big = k % 8 === 0, s = big ? 3.2 : 1.8;
+      ctx.globalAlpha = big ? 0.9 : 0.45;
+      ctx.drawImage(SPR.c, cx + Math.cos(a) * rr - s * 2, cy + Math.sin(a) * rr - s * 2, s * 4, s * 4);
     }
+    for (let k = 0; k < 2; k++) {
+      for (let i = 0; i < 14; i++) {
+        const a = -rot * 2.2 + k * Math.PI + i * 0.035, r2 = rr * 0.92;
+        ctx.globalAlpha = 0.8; ctx.drawImage(SPR.o, cx + Math.cos(a) * r2 - 5, cy + Math.sin(a) * r2 - 5, 10, 10);
+      }
+    }
+
+    const sway = reduced ? 0 : Math.sin(now * 0.00045) * 0.18;
+    const yaw = sway + look.x * 0.3, pitch = -0.04 + look.y * 0.2 + (reduced ? 0 : Math.sin(now * 0.0006) * 0.03);
+    const cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), F = 3.2;
+    const scanY = 1.3 - (((now * 0.00035) % 1) * 2.6);
+    const browOff = alert ? 0.025 : speaking ? 0.008 * Math.sin(now * 0.006) : 0;
+    const dot = R * 0.0135;
+
+    for (const p of P) {
+      let x, y, z, a = 1, s = 1, spr = SPR.c;
+      if (p.t === 8) {
+        const an = p.a + now * p.sp;
+        x = Math.cos(an) * p.r; z = Math.sin(an) * p.r * 0.8; y = p.y; a = 0.35; s = 0.8;
+      } else {
+        x = p.x; y = p.y; z = p.z;
+        if (p.t === 1 || p.t === 2) { const ey = EYES[p.e][1]; y = ey + (y - ey) * lid; a = 1; s = 1.5; spr = alert ? SPR.o : SPR.w; }
+        else if (p.t === 3) { const [ex, ey] = EYES[p.e]; x += look.x * 0.04; y = ey + (y - ey + look.y * 0.015) * Math.min(1, lid); z += 0.01; a = lid < 0.35 ? 0.1 : 1; s = 1.7; spr = alert ? SPR.o : speaking ? SPR.w : SPR.c; }
+        else if (p.t === 4) { y += browOff; s = 1.4; spr = SPR.w; a = 0.8; }
+        else if (p.t === 5) { y += openS * 0.012; s = 1.5; spr = speaking ? SPR.w : alert ? SPR.o : SPR.c; }
+        else if (p.t === 6) { y -= openS * 0.1; s = 1.5; spr = speaking ? SPR.w : alert ? SPR.o : SPR.c; }
+        else if (p.j) y -= openS * 0.1 * p.j;
+        if (p.t === 7) { s = 1.2; a = 0.75; }
+        if (p.t === 9) a = 0.3;
+      }
+      const x1 = x * cyw + z * syw, z1 = -x * syw + z * cyw;
+      const y1 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
+      const k = F / (F - z2);
+      const sx = cx + x1 * R * k, sy = cy - y1 * R * k;
+      let bri = 0.08 + 0.92 * Math.min(1, Math.max(0, (z2 + 0.45) / 1.15)) ** 1.6;
+      if (p.t === 0) bri *= 0.75;
+      bri += 0.6 * Math.exp(-((y - scanY) ** 2) / 0.003);
+      const r = dot * k * s * (0.7 + 0.5 * Math.min(1, Math.max(0, (z2 + 0.6) / 1.2)));
+      ctx.globalAlpha = Math.min(1, p.t >= 1 && p.t <= 7 ? Math.max(a * bri, a * 0.85) : a * bri);
+      ctx.drawImage(spr, sx - r, sy - r, r * 2, r * 2);
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
   }
 
   function onPointer(e) {
     const vw = window.innerWidth || 1, vh = window.innerHeight || 1;
     lookT.x = Math.max(-1, Math.min(1, (e.clientX / vw) * 2 - 1));
-    lookT.y = Math.max(-1, Math.min(1, (e.clientY / vh) * 2 - 1));
+    lookT.y = -Math.max(-1, Math.min(1, (e.clientY / vh) * 2 - 1));
     lastPointer = performance.now();
   }
   window.addEventListener('pointermove', onPointer, { passive: true });
   window.addEventListener('pointerdown', onPointer, { passive: true });
 
-  MJ.Face = { svg, refresh: collect, word: () => { pulse = Math.min(0.6, pulse + 0.45); } };
+  MJ.Face = { svg, refresh, word: () => { pulse = Math.min(0.6, pulse + 0.45); } };
 })();

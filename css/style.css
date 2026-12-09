@@ -305,3 +305,9 @@ body[data-voice=awake] .vstate,body[data-voice=ptt] .vstate{color:var(--mars)}
 body[data-voice=awake] .jface .f-iris,body[data-voice=ptt] .jface .f-iris{fill:var(--mars)}
 body[data-voice=awake] .jface .f-mouth,body[data-voice=ptt] .jface .f-mouth{fill:var(--mars2)}
 body[data-voice=speaking] .jface .f-iris{fill:#bff6ff}
+
+/* ---------- 3D-Punktgesicht ---------- */
+.jf3{position:relative;width:100%;height:100%}
+.jf3 canvas{display:block;width:100%;height:100%}
+.jf-state{position:absolute;left:0;right:0;bottom:1%;text-align:center;font:600 12px var(--fb);letter-spacing:.24em;color:var(--cyan);text-transform:uppercase;pointer-events:none}
+body[data-voice=awake] .jf-state,body[data-voice=ptt] .jf-state{color:var(--mars)}
