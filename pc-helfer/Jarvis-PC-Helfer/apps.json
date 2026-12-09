@@ -1,0 +1,14 @@
+{
+  "apps": [
+    { "key": "roblox", "label": "Roblox", "aliases": ["roblox spielen", "robux"], "open": "https://www.roblox.com/home" },
+    { "key": "youtube", "label": "YouTube", "aliases": ["you tube"], "open": "https://www.youtube.com" },
+    { "key": "google", "label": "Google", "aliases": ["suche"], "open": "https://www.google.com" },
+    { "key": "discord", "label": "Discord", "aliases": [], "open": "https://discord.com/app" },
+    { "key": "spotify", "label": "Spotify", "aliases": ["musik"], "open": "https://open.spotify.com" },
+    { "key": "netflix", "label": "Netflix", "aliases": [], "open": "https://www.netflix.com" },
+    { "key": "twitch", "label": "Twitch", "aliases": [], "open": "https://www.twitch.tv" },
+    { "key": "notepad", "label": "Editor", "aliases": ["editor", "notepad", "notizblock"], "open": "notepad.exe" },
+    { "key": "rechner", "label": "Rechner", "aliases": ["taschenrechner", "calculator", "calc"], "open": "calc.exe" },
+    { "key": "explorer", "label": "Datei-Explorer", "aliases": ["dateien", "explorer", "dateiexplorer"], "open": "explorer.exe" }
+  ]
+}

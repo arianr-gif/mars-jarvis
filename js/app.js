@@ -2,7 +2,7 @@
 (function () {
   const MJ = window.MJ;
   const { $, $$, toast, modal, esc } = MJ.util;
-  const { Memory, Notes, Tasks, Voice, Auth, UI, Commands, AI } = MJ;
+  const { Memory, Notes, Tasks, Voice, Auth, UI, Commands, AI, Helper } = MJ;
   const S = () => Memory.settings();
   const VIEWS = ['home', 'notes', 'tasks', 'memory', 'voice', 'settings'];
 
@@ -39,6 +39,7 @@
     const want = who || (nm && nm[1].toLowerCase());
     if (want && want !== (S().persona || 'jarvis')) setPersona(want, { quiet: true });
     const r = Commands.run(text);
+    if (r.action === 'open') return openFlow(text, source, r);
     if (r.unknown && AI.configured()) return askAI(text, source, r.lang);
     if (r.unknown && !aiHinted) { aiHinted = true; r.reply += r.lang === 'en' ? ' Connect an AI in settings and I will answer anything.' : ' Verbinde unter Einstellungen eine KI, dann antworte ich auf alles.'; }
     Memory.addMemory('conversations', { role: 'user', text, source });
@@ -63,6 +64,36 @@
 
     // Bei Rückfragen („Was soll ich notieren?“) danach ohne Aktivierungswort weiterhören
     Voice.speak(r.reply, r.lang).then(() => { if (r.follow && Voice.isWake()) Voice.setAwake(12000); });
+  }
+
+  /* ---------- Programme / Seiten öffnen (PC-Helfer, sonst Webseite) ---------- */
+  async function openFlow(text, source, r) {
+    const en = r.lang === 'en', name = r.target;
+    let reply = '', helperErr = '', done = false;
+    if (Helper.configured()) {
+      try {
+        const res = await Helper.open(name);
+        if (res.ok) { reply = en ? `Opening ${res.label}.` : `Ich öffne ${res.label}.`; done = true; }
+      } catch (e) { helperErr = e.message; }
+    }
+    if (!done) {
+      const w = Helper.webUrl(name);
+      if (w) {
+        const opened = window.open(w.url, '_blank', 'noopener');
+        if (!opened) toast(`${w.label} öffnen`, { type: 'ok', action: { label: 'Öffnen', fn: () => window.open(w.url, '_blank', 'noopener') }, ms: 9000 });
+        reply = en ? `Opening ${w.label}.` : `Ich öffne ${w.label}.`;
+      } else if (!helperErr && AI.configured()) {
+        return askAI(text, source, r.lang); // kein Programm gemeint → ganz normal die KI fragen
+      } else {
+        reply = helperErr || (en ? 'I do not know that program. Connect the PC helper in settings or add it to its apps list.' : 'Das kenne ich nicht. Verbinde den PC-Helfer in den Einstellungen oder trag es in dessen Liste apps.json ein.');
+      }
+    }
+    Memory.addMemory('conversations', { role: 'user', text, source });
+    Memory.addMemory('conversations', { role: 'jarvis', text: reply });
+    const tr = $('#transcript'); tr.classList.remove('interim');
+    tr.innerHTML = `<span class="you">„${esc(text)}“</span><span class="jr">${esc(reply)}</span>`;
+    if (!$('#view-voice').classList.contains('active') || S().muted || !S().speak) toast(reply, { type: helperErr && !done ? 'err' : 'ok' });
+    Voice.speak(reply, r.lang);
   }
 
   /* ---------- Persönlichkeit: Jarvis / Stella ---------- */
@@ -311,7 +342,7 @@
     $('#setSpeak').checked = !!s.speak;
     $('#setAuto').checked = !!s.autoListen;
     $('#clientId').value = Auth.clientId();
-    fillAI();
+    fillAI(); fillHelper();
     fillVoices();
   }
   function fillAI() {
@@ -357,6 +388,19 @@
   });
   $('#setSVoice').addEventListener('change', (e) => setS({ stellaVoice: e.target.value }));
   $('#setGVoice').addEventListener('change', (e) => setS({ geminiVoice: e.target.value }));
+
+  /* PC-Helfer */
+  const hpStatus = (m, ok) => { const e = $('#hpStatus'); e.textContent = m; e.style.color = ok ? 'var(--ok)' : ''; };
+  function fillHelper() { $('#hpToken').value = ''; $('#hpToken').placeholder = Helper.configured() ? '✓ Schlüssel gespeichert (zum Ändern neu einfügen)' : 'Schlüssel aus dem schwarzen Fenster'; }
+  $('#hpToken').addEventListener('change', (e) => { if (e.target.value.trim()) { Helper.setToken(e.target.value); fillHelper(); toast('Schlüssel gespeichert – nur auf diesem Gerät.', { type: 'ok' }); } });
+  $('#hpForget').addEventListener('click', () => { Helper.setToken(''); fillHelper(); hpStatus('', false); toast('PC-Helfer-Schlüssel entfernt.'); });
+  $('#hpTest').addEventListener('click', async () => {
+    const k = $('#hpToken').value.trim(); if (k) Helper.setToken(k); fillHelper();
+    if (!Helper.configured()) { hpStatus('Bitte zuerst den Schlüssel einfügen.', false); return; }
+    hpStatus('Teste …', false);
+    try { await Helper.ping(); const a = await Helper.apps(); hpStatus(`Verbunden. Bekannte Einträge: ${(a.apps || []).map((x) => x.label).join(', ')}.`, true); }
+    catch (e) { hpStatus(e.message, false); }
+  });
 
   $('#setWake').addEventListener('change', (e) => {
     const w = e.target.value.trim().toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '');

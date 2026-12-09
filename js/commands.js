@@ -201,7 +201,10 @@
 
     // Navigation
     [rx('^(?:öffne|geh(?:e)? zu(?:r|m)?|zeig(?:e)?|wechsle zu(?:r|m)?)(?: die| den| das)? (start(?:seite)?|home|notizen|aufgaben|gedächtnis|speicher|sprachkonsole|konsole|einstellungen)$'), (m) => nav(m[1])],
-    [rx('^(?:open|go to|show)(?: the)? (home|notes|tasks|memory|voice console|voice|console|settings)$'), (m) => nav(m[1])]
+    [rx('^(?:open|go to|show)(?: the)? (home|notes|tasks|memory|voice console|voice|console|settings)$'), (m) => nav(m[1])],
+
+    // Programme, Spiele und Webseiten öffnen (über den PC-Helfer oder als Webseite)
+    [rx('^(?:öffne|oeffne|starte|start|spiele?|open|launch|play)(?: (?:mir|das|die|den|the|spiel))* (.+?)(?: (?:spielen|starten|öffnen|auf))?$'), (m) => ({ action: 'open', target: clean(m[1]), reply: '' })]
   ];
 
   function name() { const p = MJ.Auth.state().profile; return p && (p.given || p.name) || ''; }

@@ -1,0 +1,27 @@
+JARVIS PC-HELFER
+================
+Damit Jarvis auf diesem PC Programme und Webseiten oeffnen kann ("Jarvis, oeffne Roblox").
+
+So geht's
+1. Diesen Ordner irgendwo entpacken (z. B. auf den Desktop).
+2. START.bat doppelklicken. Falls Windows warnt ("Der Computer wurde geschuetzt"):
+   "Weitere Informationen" -> "Trotzdem ausfuehren".
+3. Im schwarzen Fenster erscheint dein Schluessel. Kopieren.
+4. In Jarvis (am PC, in Edge oder Chrome): Einstellungen -> PC-Helfer -> Schluessel einfuegen -> "Verbindung testen".
+   Der Browser fragt evtl. nach Zugriff auf "lokale Netzwerkgeraete": Erlauben.
+5. Das schwarze Fenster offen lassen, solange Jarvis Programme oeffnen soll.
+
+Eigene Programme hinzufuegen
+- apps.json mit dem Editor oeffnen und einen Eintrag nach dem Muster kopieren:
+  { "key": "steam", "label": "Steam", "aliases": ["dampf"], "open": "C:\\Program Files (x86)\\Steam\\steam.exe" }
+- "open" ist ein Programmpfad (Backslashes doppelt schreiben) oder eine Webadresse.
+- Speichern - fertig, kein Neustart noetig.
+
+Sicherheit
+- Der Helfer hoert nur auf diesem PC (127.0.0.1), nicht im Netzwerk.
+- Er startet NUR, was in apps.json steht. Jarvis kann keine beliebigen Befehle ausfuehren.
+- Anfragen werden nur akzeptiert von https://arianr-gif.github.io und mit deinem Schluessel (token.txt).
+- Schluessel neu erzeugen: token.txt loeschen und START.bat neu starten.
+- Beenden: Fenster schliessen.
+
+Hinweis: Am iPad funktioniert das nicht - der Helfer steuert nur den PC, auf dem er laeuft.
