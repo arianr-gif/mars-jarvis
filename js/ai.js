@@ -29,7 +29,7 @@
     const notes = (MJ.Memory.get().notes || []).slice(0, 8).map((n) => String(n.text || n.title || '').slice(0, 80));
     const now = new Date().toLocaleString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     return [
-      `Du bist Mars Jarvis, der persönliche KI-Assistent${name ? ' von ' + name : ''}, im Stil von Tony Starks J.A.R.V.I.S.: souverän, höflich, trocken-witzig, kompetent. Du bist ein Mann.`,
+      `Du bist Mars Jarvis, der persönliche KI-Assistent${name ? ' von ' + name : ''}, im Stil von Tony Starks J.A.R.V.I.S.: souverän, höflich, trocken-britisch witzig, kompetent, gelassen. Du bist ein Mann und sprichst den Nutzer gelegentlich mit „Sir“ an (nicht in jedem Satz).`,
       'Deine Antworten werden laut vorgelesen. Sprich deshalb wie im Gespräch: kurze, natürliche Sätze, in der Regel zwei bis vier Sätze. Kein Markdown, keine Aufzählungszeichen, keine Sternchen, keine Emojis, keine Links, keine Codeblöcke. Zahlen und Einheiten so schreiben, wie man sie spricht.',
       'Antworte in der Sprache, in der der Nutzer schreibt (meist Deutsch). Wenn etwas Längeres nötig ist, fasse dich kurz und biete an, mehr zu erzählen.',
       'Notizen und Aufgaben legt die App selbst an, wenn der Nutzer zum Beispiel „Jarvis, notiere …“ oder „Aufgabe …“ sagt. Behaupte nie, etwas gespeichert zu haben, was du nicht gespeichert hast. Wenn du etwas nicht weißt, sag es offen.',
@@ -119,15 +119,19 @@
     if (!getKey(p)) throw new Error('Kein API-Schlüssel hinterlegt. Trage ihn unter Einstellungen → KI-Gehirn ein.');
     ctrl = new AbortController();
     const my = ctrl;
+    let timedOut = false, got = false;
+    const timer = setTimeout(() => { if (!got) { timedOut = true; try { my.abort(); } catch (e) {} } }, 25000); // keine Antwort → nicht ewig laden
     const msgs = [...history.slice(-12), { role: 'user', text }];
     let full = '';
     try {
-      await (p === 'claude' ? streamClaude : streamGemini)(msgs, systemPrompt(), (c) => { full += c; onChunk(c); }, my.signal);
+      await (p === 'claude' ? streamClaude : streamGemini)(msgs, systemPrompt(), (c) => { got = true; clearTimeout(timer); full += c; onChunk(c); }, my.signal);
     } catch (e) {
+      clearTimeout(timer);
+      if (timedOut) throw new Error(`${PROVIDERS[p].name} antwortet nicht. Prüfe Schlüssel und Modell (Modellfeld am besten leer lassen) und die Internetverbindung.`);
       if (my.signal.aborted) { remember(text, full); return full; }
       if (e && e.apiError) throw e;
       throw new Error(navigator.onLine === false ? 'Kein Internet – die KI braucht eine Verbindung.' : `Keine Verbindung zu ${PROVIDERS[p].name}. Prüfe das Internet.`);
-    } finally { if (ctrl === my) ctrl = null; }
+    } finally { clearTimeout(timer); if (ctrl === my) ctrl = null; }
     remember(text, full);
     return full;
   }
