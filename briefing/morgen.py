@@ -188,7 +188,7 @@ def main():
     if not wait_for_slot():
         return
     now = dt.datetime.now(TZ)
-    name = os.environ.get("NAME", "").strip()
+    name = os.environ.get("NAME", "Arian").strip()
     msg = [f"☀️ Guten Morgen{', ' + name if name else ''}! Hier ist Jarvis mit deinem {WOCHENTAG[now.weekday()]}, {now.day}. {MONAT[now.month - 1]}.", ""]
     try:
         msg += [f"Wetter in {CITY}:"] + weather()
