@@ -57,7 +57,7 @@
     document.querySelectorAll('.reactor-state').forEach((t) => (t.textContent = STATE_TXT[s] || 'Bereit'));
     $('#vState').textContent = STATE_TXT[s] || 'Bereit';
     const wake = (MJ.Memory.settings().wakeWord || 'jarvis');
-    $('#micText').textContent = s === 'listening' ? `Wartet auf „${wake.charAt(0).toUpperCase() + wake.slice(1)}“` : MIC_TXT[s] || '';
+    $('#micText').textContent = s === 'listening' ? `Wartet auf „${wake.charAt(0).toUpperCase() + wake.slice(1)}“ oder „Stella“` : MIC_TXT[s] || '';
   }
 
   /* ---------- Start ---------- */

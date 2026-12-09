@@ -196,6 +196,9 @@
     [rx('^(?:add|at|ad|and|create|make|new)(?: a| an)?(?: new)?(?: (high|medium|low|urgent|important)(?: priority)?)? (?:task|to-?do)$W\\s*[:,-]?\\s*(?:to )?(.*)$'), (m) => addTask(m[2], prio(m[1]))],
     [rx('^(?:remind me to|erinnere mich(?: daran)?,?|ich muss(?: noch)?)\\s+(.+)$'), (m) => addTask(m[1].replace(/\s+zu$/i, ''))],
 
+    // Persönlichkeit wechseln
+    [/^(?:wechsle|wechsel|schalte|geh|gehe)(?:\s+(?:zu|zur|auf|zu))?\s+(stella|jarvis)$/i, (m) => ({ action: 'persona:' + m[1].toLowerCase(), reply: m[1].toLowerCase() === 'stella' ? T('Hallo, hier ist Stella. Schön, dass du da bist.', 'Hello, this is Stella. Lovely to have you here.') : T('Jarvis hier. Zu Diensten, Sir.', 'Jarvis here. At your service, sir.') })],
+
     // Navigation
     [rx('^(?:öffne|geh(?:e)? zu(?:r|m)?|zeig(?:e)?|wechsle zu(?:r|m)?)(?: die| den| das)? (start(?:seite)?|home|notizen|aufgaben|gedächtnis|speicher|sprachkonsole|konsole|einstellungen)$'), (m) => nav(m[1])],
     [rx('^(?:open|go to|show)(?: the)? (home|notes|tasks|memory|voice console|voice|console|settings)$'), (m) => nav(m[1])]
@@ -209,7 +212,7 @@
     let t = String(text || '').trim();
     // Aktivierungswort und Füllwörter am Anfang entfernen (auch bei getippten Befehlen)
     const w = (S().wakeWord || 'jarvis').toLowerCase();
-    t = t.replace(new RegExp(`^(?:(?:hey|hallo|ok|okay)\\s+)?${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[\\s,.:;!?-]*`, 'i'), '');
+    t = t.replace(new RegExp(`^(?:(?:hey|hallo|ok|okay)\\s+)?(?:${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|jarvis|stella)[\\s,.:;!?-]*`, 'i'), '');
     t = t.replace(/^(?:bitte|please|kannst du|könntest du|can you|could you)\s+/i, '').replace(/\s+(?:bitte|please)$/i, '');
     return t.replace(/[.!?。]+$/, '').trim();
   }

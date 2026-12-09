@@ -31,9 +31,13 @@
 
   /* ---------- Befehle ausführen (Sprache oder getippt) ---------- */
   let replyTimer = null;
-  function execute(raw, source = 'typed') {
+  function execute(raw, source = 'typed', who) {
     const text = String(raw || '').trim();
     if (!text) return;
+    // „Stella, …“ / „Jarvis, …“ schaltet die Persönlichkeit um
+    const nm = text.match(/^(?:(?:hey|hallo|ok|okay)\s+)?(stella|jarvis)\b/i);
+    const want = who || (nm && nm[1].toLowerCase());
+    if (want && want !== (S().persona || 'jarvis')) setPersona(want, { quiet: true });
     const r = Commands.run(text);
     if (r.unknown && AI.configured()) return askAI(text, source, r.lang);
     if (r.unknown && !aiHinted) { aiHinted = true; r.reply += r.lang === 'en' ? ' Connect an AI in settings and I will answer anything.' : ' Verbinde unter Einstellungen eine KI, dann antworte ich auf alles.'; }
@@ -46,6 +50,7 @@
     if (r.action === 'unmute') setMuted(false);
     if (r.action === 'stopWake') Voice.stopWake();
     if (r.action === 'sync') syncNow();
+    if (r.action && r.action.startsWith('persona:')) setPersona(r.action.slice(8), { quiet: true });
 
     const tr = $('#transcript');
     tr.classList.remove('interim');
@@ -59,6 +64,24 @@
     // Bei Rückfragen („Was soll ich notieren?“) danach ohne Aktivierungswort weiterhören
     Voice.speak(r.reply, r.lang).then(() => { if (r.follow && Voice.isWake()) Voice.setAwake(12000); });
   }
+
+  /* ---------- Persönlichkeit: Jarvis / Stella ---------- */
+  function applyPersona() {
+    const st = S().persona === 'stella';
+    document.body.dataset.persona = st ? 'stella' : 'jarvis';
+    $('#personaBtn').textContent = st ? 'Stella' : 'Jarvis';
+    if (MJ.Face) MJ.Face.setFemale(st);
+  }
+  function setPersona(p, { quiet } = {}) {
+    p = p === 'stella' ? 'stella' : 'jarvis';
+    if ((S().persona || 'jarvis') === p && quiet) return;
+    Voice.stopSpeaking(); AI.abort(); AI.reset();
+    setS({ persona: p });
+    applyPersona(); mountAvatar(); fillAI(); fillVoices();
+    if (!quiet) { toast(p === 'stella' ? 'Stella ist jetzt aktiv.' : 'Jarvis ist wieder da.', { type: 'ok' }); Voice.unlock(); Voice.speak(p === 'stella' ? 'Hallo, hier ist Stella. Schön, dass du da bist.' : 'Jarvis hier. Zu Diensten, Sir.', 'de'); }
+  }
+  $('#personaBtn').addEventListener('click', () => setPersona(S().persona === 'stella' ? 'jarvis' : 'stella'));
+  $('#setPersona').addEventListener('change', (e) => setPersona(e.target.value));
 
   /* ---------- KI-Antwort (Streaming + satzweise sprechen) ---------- */
   let aiHinted = false;
@@ -100,7 +123,7 @@
 
   /* ---------- Sprache ---------- */
   Voice.on('state', UI.voiceState);
-  Voice.on('cmd', (t) => execute(t, 'voice'));
+  Voice.on('cmd', (t, who) => execute(t, 'voice', who));
   Voice.on('transcript', (t, final, kind) => {
     const tr = $('#transcript');
     tr.classList.toggle('interim', !final || kind === 'ignored');
@@ -302,7 +325,12 @@
     const a = $('#aiGet'); a.href = AI.PROVIDERS[p].link; a.textContent = AI.PROVIDERS[p].link.replace('https://', '');
     $('#setEngine').value = s.voiceEngine === 'gemini' ? 'gemini' : 'device';
     $('#setGVoice').value = s.geminiVoice || 'Charon';
-    $('#gvWrap').hidden = s.voiceEngine !== 'gemini';
+    const st = s.persona === 'stella', gem = s.voiceEngine === 'gemini';
+    $('#setPersona').value = st ? 'stella' : 'jarvis';
+    $('#setSVoice').value = s.stellaVoice || 'Sulafat';
+    $('#gvWrap').hidden = !(gem && !st);
+    $('#svWrap').hidden = !(gem && st);
+    $('#devVoiceWrap').hidden = st;
   }
   $('#aiOn').addEventListener('change', (e) => setS({ aiOn: e.target.checked }));
   $('#aiProvider').addEventListener('change', (e) => { setS({ aiProvider: e.target.value, aiModel: '' }); AI.reset(); fillAI(); });
@@ -327,6 +355,7 @@
     setS({ voiceEngine: e.target.value }); fillAI();
     if (e.target.value === 'gemini' && !AI.getKey('gemini')) toast('Für die Gemini-Stimme brauchst du einen Gemini-Schlüssel: Anbieter „Google Gemini“ wählen und Schlüssel einfügen.', { ms: 8000 });
   });
+  $('#setSVoice').addEventListener('change', (e) => setS({ stellaVoice: e.target.value }));
   $('#setGVoice').addEventListener('change', (e) => setS({ geminiVoice: e.target.value }));
 
   $('#setWake').addEventListener('change', (e) => {
@@ -367,10 +396,10 @@
   function mountAvatar() {
     const face = S().avatar !== 'reactor' && MJ.Face;
     ['#reactorHome', '#reactorVoice'].forEach((id) => { $(id).innerHTML = face ? MJ.Face.svg() : UI.reactorSVG(); $(id).classList.toggle('has-face', !!face); });
-    if (MJ.Face) MJ.Face.refresh();
+    if (MJ.Face) { MJ.Face.setFemale(S().persona === 'stella'); MJ.Face.refresh(); }
     UI.voiceState(Voice.state());
   }
-  mountAvatar();
+  mountAvatar(); applyPersona();
   Voice.on('word', () => MJ.Face && MJ.Face.word());
   $('#setAvatar').addEventListener('change', (e) => { setS({ avatar: e.target.value }); mountAvatar(); });
   const isBrave = !!navigator.brave;
@@ -398,7 +427,7 @@
   if (Auth.valid()) {
     Auth.ready.then(() => { UI.account(); UI.home(Memory.get()); });
     Memory.loadMemory()
-      .then(() => { syncMuteUI(); fillSettings(); mountAvatar(); if (back && back.ok && !back.silent) toast('Mit Google Drive verbunden. Gedächtnis geladen.', { type: 'ok' }); })
+      .then(() => { syncMuteUI(); fillSettings(); applyPersona(); mountAvatar(); if (back && back.ok && !back.silent) toast('Mit Google Drive verbunden. Gedächtnis geladen.', { type: 'ok' }); })
       .catch((e) => toast(e.message, { type: 'err' }));
   } else UI.sync(Auth.state().wasConnected ? 'expired' : 'local');
 

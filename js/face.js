@@ -38,7 +38,7 @@
   }
 
   /* ---------- Punkte erzeugen (einmal) ---------- */
-  function build() {
+  function build(female) {
     const pts = [];
     let seed = 7;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -59,7 +59,7 @@
         }
         const lipZone = Math.abs(jx) < 0.25 && Math.abs(jy - MY) < 0.06;
         const beard = (jy < -0.3 && !lipZone && Math.abs(jx) < halfW(jy) * 0.97) || (jy > -0.46 && jy < -0.37 && Math.abs(jx) < 0.2);
-        if (beard && rnd() < 0.75) pts.push({ x: jx + (rnd() - 0.5) * 0.015, y: jy + (rnd() - 0.5) * 0.015, z: depth(jx, jy) + 0.015, t: 12, j: jawW(jx, jy) });
+        if (!female && beard && rnd() < 0.75) pts.push({ x: jx + (rnd() - 0.5) * 0.015, y: jy + (rnd() - 0.5) * 0.015, z: depth(jx, jy) + 0.015, t: 12, j: jawW(jx, jy) });
       }
     }
     EYES.forEach(([ex, ey], e) => {
@@ -86,6 +86,12 @@
     for (let y = -0.88; y > -1.45; y -= 0.035) for (let a = 0; a < Math.PI * 2; a += 0.11) {      // Hals
       pts.push({ x: 0.36 * Math.cos(a + rnd() * 0.05), y: y + (rnd() - 0.5) * 0.02, z: 0.3 * Math.sin(a) - 0.12, t: 10 });
     }
+    if (female) { // Stella: lange Haare seitlich und im Nacken
+      for (let side = -1; side <= 1; side += 2) for (let k = 0; k < 330; k++) {
+        const y = 0.62 - rnd() * 1.95, yy = Math.max(-0.9, Math.min(0.9, y));
+        pts.push({ x: side * (halfW(yy) + 0.025 + rnd() * 0.13 + Math.max(0, -y) * 0.03), y, z: -0.02 - rnd() * 0.3, t: 11 });
+      }
+    }
     for (let k = 0; k < 46; k++) pts.push({ a: rnd() * Math.PI * 2, r: 1.0 + rnd() * 0.3, y: (rnd() - 0.5) * 1.6, sp: 0.00012 + rnd() * 0.00018, t: 8 }); // schwebende Teilchen
     return pts;
   }
@@ -97,13 +103,13 @@
     g.addColorStop(0, `rgba(255,255,255,1)`); g.addColorStop(0.22, `rgba(${rgb},1)`); g.addColorStop(0.55, `rgba(${rgb},.28)`); g.addColorStop(1, `rgba(${rgb},0)`);
     x.fillStyle = g; x.fillRect(0, 0, 32, 32); return c;
   }
-  let SPR = null;
+  let SPR = null, F = false;
 
   /* ---------- Einbinden ---------- */
   function svg() { return '<div class="jf3"><canvas aria-label="3D-Gesicht von Jarvis" role="img"></canvas><div class="reactor-state jf-state">Bereit</div></div>'; }
 
   function refresh() {
-    if (!P) P = build();
+    if (!P) P = build(F);
     if (!SPR) SPR = { c: sprite('109,184,255'), o: sprite('190,220,255'), w: sprite('240,248,255') };
     views.forEach((v) => v.ro && v.ro.disconnect());
     views = Array.from(document.querySelectorAll('.jf3 canvas')).map((cv) => {
@@ -210,5 +216,5 @@
   window.addEventListener('pointermove', onPointer, { passive: true });
   window.addEventListener('pointerdown', onPointer, { passive: true });
 
-  MJ.Face = { svg, refresh, word: () => { pulse = Math.min(0.6, pulse + 0.45); } };
+  MJ.Face = { svg, refresh, setFemale: (b) => { b = !!b; if (b !== F) { F = b; P = null; } }, word: () => { pulse = Math.min(0.6, pulse + 0.45); } };
 })();

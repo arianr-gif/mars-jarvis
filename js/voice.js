@@ -26,10 +26,13 @@
   }
 
   /* ---------- Aktivierungswort ---------- */
+  const STELLA = ['stella', 'stela', 'stelle', 'estella'];
+  const whoIs = (word) => (STELLA.includes(String(word).toLowerCase()) ? 'stella' : 'jarvis');
   function wakeWords() {
     const w = (S().wakeWord || 'jarvis').toLowerCase().trim();
     const list = new Set([w]);
     if (w === 'jarvis') ['jarvis', 'jervis', 'javis', 'jarwis', 'charvis', 'dschawis', 'tschawis', 'jarvi'].forEach((x) => list.add(x));
+    STELLA.forEach((x) => list.add(x));
     return [...list];
   }
   function findWake(text) {
@@ -38,7 +41,7 @@
     for (const w of wakeWords()) {
       const re = new RegExp(`(^|[\\s,.!?;:„"'])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|[\\s,.!?;:“"'])`, 'u');
       const m = re.exec(t);
-      if (m) { const start = m.index + m[1].length; if (!best || start < best.start) best = { start, end: start + w.length }; }
+      if (m) { const start = m.index + m[1].length; if (!best || start < best.start) best = { start, end: start + w.length, word: w }; }
     }
     return best;
   }
@@ -114,7 +117,7 @@
     const w = findWake(text);
     if (w) {
       const rest = text.slice(w.end).replace(/^[\s,.:;!?-]+/, '').trim();
-      if (rest) { clearAwake(); dispatch(rest); }
+      if (rest) { clearAwake(); dispatch(rest, whoIs(w.word)); }
       else { setAwake(); fire('transcript', text, true); speak(S().lang.startsWith('en') ? 'Yes?' : 'Ja?'); }
     } else if (Date.now() < awakeUntil) {
       clearAwake();
@@ -124,9 +127,9 @@
     }
   }
 
-  function dispatch(text) {
+  function dispatch(text, who) {
     fire('transcript', text, true);
-    fire('cmd', text);
+    fire('cmd', text, who);
   }
 
   /* ---------- Dauer-Zuhören ---------- */
@@ -176,19 +179,27 @@
     ptt = null;
     if (!p) return;
     clearTimeout(p.timer);
+    const fw = findWake(p.buffer.trim());
     const text = stripWake(p.buffer.trim()).trim();
-    if (text) dispatch(text);
+    if (text) dispatch(text, fw && fw.start < 3 ? whoIs(fw.word) : undefined);
     else fire('transcript', 'Nichts verstanden – versuch es noch einmal.', true, 'ignored');
     if (wakeOn && !speaking) setTimeout(() => { if (wakeOn && !rec && !speaking && !ptt) startRec('wake'); }, 400);
   }
 
   /* ---------- Sprachausgabe ---------- */
+  const persona = () => (S().persona === 'stella' ? 'stella' : 'jarvis');
   function voices() { return synth ? synth.getVoices() : []; }
   /* Männliche Stimmen: iPad (Markus, Yannick, Martin, Viktor …), Windows/Edge (Conrad, Killian, Stefan …) */
   function maleRe(base, lang) {
     if (base === 'de') return /conrad|killian|stefan|markus|yannick|martin|viktor|florian|ralf|hans|jonas|kasper|bernd|christoph|male|männlich/i;
     if (lang === 'en-gb') return /ryan|thomas|daniel|arthur|george|oliver|alfie|elliot|male/i;
     return /guy|christopher|eric|davis|andrew|brian|roger|steffan|aaron|alex|fred|tom|evan|nathan|male/i;
+  }
+  /* Weibliche Stimmen (Stella): iPad (Anna, Petra, Helena, Marlene …), Windows/Edge (Katja, Amala, Hedda …) */
+  function femaleRe(base, lang) {
+    if (base === 'de') return /katja|amala|hedda|vicki|petra|anna|marlene|helena|sabine|ingrid|elke|nicole|maja|female|weiblich/i;
+    if (lang === 'en-gb') return /sonia|libby|maisie|hazel|serena|kate|susan|female/i;
+    return /jenny|aria|zira|samantha|ava|allison|susan|karen|moira|tessa|female/i;
   }
   const isMale = (v) => !!v && maleRe(v.lang.slice(0, 2).toLowerCase(), v.lang.toLowerCase().replace('_', '-')).test(v.name);
   function pickVoice(want) {
@@ -197,10 +208,10 @@
     const s = S();
     const setLang = (s.lang || 'de-DE').toLowerCase();
     // Gewählte Stimme nur, wenn sie zur Sprache der Antwort passt
-    if (s.voiceURI) { const v = all.find((x) => x.voiceURI === s.voiceURI); if (v && (!want || v.lang.toLowerCase().startsWith(want))) return v; }
+    if (s.voiceURI && persona() === 'jarvis') { const v = all.find((x) => x.voiceURI === s.voiceURI); if (v && (!want || v.lang.toLowerCase().startsWith(want))) return v; }
     const lang = want && !setLang.startsWith(want) ? (want === 'en' ? 'en-gb' : 'de-de') : setLang;
     const base = lang.slice(0, 2);
-    const fav = maleRe(base, lang);
+    const fav = persona() === 'stella' ? femaleRe(base, lang) : maleRe(base, lang);
     const same = all.filter((v) => v.lang.toLowerCase().replace('_', '-') === lang);
     const fam = all.filter((v) => v.lang.toLowerCase().startsWith(base));
     return same.find((v) => fav.test(v.name)) || fam.find((v) => fav.test(v.name)) || same[0] || fam[0] || null;
@@ -227,7 +238,7 @@
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': MJ.AI.getKey('gemini') },
       body: JSON.stringify({
         contents: [{ parts: [{ text }] }],
-        generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: S().geminiVoice || 'Charon' } } } }
+        generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: persona() === 'stella' ? (S().stellaVoice || 'Sulafat') : (S().geminiVoice || 'Charon') } } } }
       })
     });
     if (!res.ok) { const e = new Error('tts ' + res.status); e.status = res.status; throw e; }
@@ -268,8 +279,13 @@
       const u = new SpeechSynthesisUtterance(text);
       const v = pickVoice(want);
       if (v) { u.voice = v; u.lang = v.lang; } else u.lang = want === 'en' ? 'en-GB' : want === 'de' ? 'de-DE' : (s.lang || 'de-DE');
-      u.rate = Number(s.rate) || 1;
-      u.pitch = (Number(s.pitch) || 1) * (v && !isMale(v) && !s.voiceURI ? 0.78 : 1); // keine Männerstimme da → tiefer
+      if (persona() === 'stella') {
+        u.rate = (Number(s.rate) || 1) * 0.92; // langsam, samtig
+        u.pitch = v && femaleRe(v.lang.slice(0, 2).toLowerCase(), v.lang.toLowerCase().replace('_', '-')).test(v.name) ? 1.02 : 1.3;
+      } else {
+        u.rate = Number(s.rate) || 1;
+        u.pitch = (Number(s.pitch) || 1) * (v && !isMale(v) && !s.voiceURI ? 0.78 : 1); // keine Männerstimme da → tiefer
+      }
       let done = false;
       const t = setInterval(() => { if (Date.now() - lastBoundary > 420) fire('word'); }, 180); // Lippen auch ohne Wortereignisse
       const fin = () => { if (done) return; done = true; clearInterval(t); resolve(); };
@@ -403,7 +419,7 @@
   MJ.Voice = {
     supported: !!SR, ttsSupported: !!synth, isSpeaking: () => speaking,
     startWake, stopWake, isWake: () => wakeOn, toggleWake: () => (wakeOn ? stopWake() : startWake(), wakeOn),
-    pttDown, pttUp, isMale, speak, speakStream, setThinking, stopSpeaking, voices, pickVoice, unlock, setAwake, restartIfListening,
+    pttDown, pttUp, isMale, persona, speak, speakStream, setThinking, stopSpeaking, voices, pickVoice, unlock, setAwake, restartIfListening,
     state: () => state,
     on: (k, f) => L[k] && L[k].add(f)
   };

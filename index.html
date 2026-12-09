@@ -73,6 +73,7 @@
         <h1 id="viewTitle">Start</h1>
       </div>
       <div class="top-actions">
+        <button class="persona-btn" id="personaBtn" type="button" title="Zwischen Jarvis und Stella wechseln">Jarvis</button>
         <div class="mic-ind" id="micInd"><span class="dot"></span><span id="micText">Mikrofon aus</span></div>
         <button class="icon-btn" id="listenBtn" aria-pressed="false" title="Aktivierungswort-Erkennung">
           <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
@@ -294,11 +295,14 @@
 
         <div class="panel">
           <h3>Stimme</h3>
-          <label class="field">Darstellung von Jarvis
+          <label class="field">Persönlichkeit
+            <select id="setPersona"><option value="jarvis">Jarvis (Mann, britisch-trocken)</option><option value="stella">Stella (Frau, samtig-verführerisch)</option></select>
+          </label>
+          <label class="field">Darstellung
             <select id="setAvatar"><option value="face">3D-Punktgesicht</option><option value="reactor">Arc-Reaktor</option></select>
           </label>
           <label class="field">Aktivierungswort<input id="setWake" type="text" autocapitalize="off" autocorrect="off"></label>
-          <label class="field">Sprache von Jarvis
+          <label class="field">Sprache
             <select id="setLang">
               <option value="de-DE">Deutsch</option>
               <option value="de-AT">Deutsch (Österreich)</option>
@@ -313,7 +317,10 @@
           <label class="field" id="gvWrap">Gemini-Stimme (männlich)
             <select id="setGVoice"><option value="Charon">Charon – ruhig, sachlich</option><option value="Orus">Orus – fest, tief</option><option value="Alnilam">Alnilam – klar, bestimmt</option><option value="Fenrir">Fenrir – lebhaft</option></select>
           </label>
-          <label class="field">Gerätestimme<select id="setVoice"></select></label>
+          <label class="field" id="svWrap">Gemini-Stimme für Stella
+            <select id="setSVoice"><option value="Sulafat">Sulafat – warm, samtig</option><option value="Kore">Kore – ruhig, klar</option><option value="Aoede">Aoede – leicht, luftig</option><option value="Leda">Leda – jung, sanft</option></select>
+          </label>
+          <label class="field" id="devVoiceWrap">Gerätestimme<select id="setVoice"></select></label>
           <label class="field">Tempo <output id="rateOut">1.0</output><input type="range" id="setRate" min="0.6" max="1.4" step="0.05"></label>
           <label class="field">Tonhöhe <output id="pitchOut">1.0</output><input type="range" id="setPitch" min="0.5" max="1.5" step="0.05"></label>
           <label class="switch"><input type="checkbox" id="setSpeak"><span>Gesprochene Antworten</span></label>
@@ -341,18 +348,18 @@
   </div>
 </div>
 
-<script src="js/config.js?v=9"></script>
-<script src="js/util.js?v=9"></script>
-<script src="js/auth.js?v=9"></script>
-<script src="js/drive.js?v=9"></script>
-<script src="js/memory.js?v=9"></script>
-<script src="js/notes.js?v=9"></script>
-<script src="js/tasks.js?v=9"></script>
-<script src="js/voice.js?v=9"></script>
-<script src="js/ai.js?v=9"></script>
-<script src="js/face.js?v=9"></script>
-<script src="js/commands.js?v=9"></script>
-<script src="js/ui.js?v=9"></script>
-<script src="js/app.js?v=9"></script>
+<script src="js/config.js?v=10"></script>
+<script src="js/util.js?v=10"></script>
+<script src="js/auth.js?v=10"></script>
+<script src="js/drive.js?v=10"></script>
+<script src="js/memory.js?v=10"></script>
+<script src="js/notes.js?v=10"></script>
+<script src="js/tasks.js?v=10"></script>
+<script src="js/voice.js?v=10"></script>
+<script src="js/ai.js?v=10"></script>
+<script src="js/face.js?v=10"></script>
+<script src="js/commands.js?v=10"></script>
+<script src="js/ui.js?v=10"></script>
+<script src="js/app.js?v=10"></script>
 </body>
 </html>

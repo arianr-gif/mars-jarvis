@@ -311,3 +311,8 @@ body[data-voice=speaking] .jface .f-iris{fill:#bff6ff}
 .jf3 canvas{display:block;width:100%;height:100%}
 .jf-state{position:absolute;left:0;right:0;bottom:1%;text-align:center;font:600 12px var(--fb);letter-spacing:.24em;color:var(--cyan);text-transform:uppercase;pointer-events:none}
 body[data-voice=awake] .jf-state,body[data-voice=ptt] .jf-state{color:var(--mars)}
+
+.persona-btn{height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line2);background:rgba(125,180,255,.08);color:var(--ink);font:600 15px var(--fb);letter-spacing:.06em;transition:.2s}
+.persona-btn:hover{border-color:var(--mars);box-shadow:0 0 18px -6px var(--mars)}
+body[data-persona=stella]{--mars:#c58bff;--mars2:#e6ceff}
+body[data-persona=stella] .persona-btn{border-color:var(--mars);color:var(--mars2)}
