@@ -594,6 +594,16 @@
     fillSettings(); syncMuteUI();
   });
 
+  /* Einstellungen: Reiter */
+  function showSetTab(t) {
+    if (!document.querySelector(`[data-stab-panel="${t}"]`)) t = 'look';
+    document.querySelectorAll('.stab').forEach((b) => b.classList.toggle('on', b.dataset.stab === t));
+    document.querySelectorAll('[data-stab-panel]').forEach((p) => p.classList.toggle('on', p.dataset.stabPanel === t));
+    try { localStorage.setItem('mj.settab', t); } catch (e) {}
+  }
+  document.querySelectorAll('.stab').forEach((b) => b.addEventListener('click', () => showSetTab(b.dataset.stab)));
+  showSetTab((() => { try { return localStorage.getItem('mj.settab') || 'look'; } catch (e) { return 'look'; } })());
+
   /* ---------- Start ---------- */
   function mountAvatar() {
     const face = S().avatar !== 'reactor' && MJ.Face;

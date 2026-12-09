@@ -37,24 +37,64 @@
     return z;
   }
 
-  /* ---------- Gitter-Kopf (Drahtgitter wie ein holografischer Scan) ---------- */
+  /* ---------- Gitter-Kopf: ganzer menschlicher Kopf als holografisches Drahtgitter ----------
+     Koordinaten: x rechts, y oben, z zum Betrachter. Der Kopf entsteht aus Breiten-/Längenkreisen
+     (wie ein 3D-Scan), das Gesicht bekommt Nase, Brauenbogen, Augenhöhlen, Wangen, Lippen, Kinn, Ohren. */
   const jawAt = (x, y) => Math.min(1, Math.max(0, (MY - 0.02 - y) / 0.09)) * Math.max(0, 1 - (Math.abs(x) / 0.44) ** 2);
   let G = null, mode = 'dots';
+  const HA = 0.74, HB = 1.0, HC = 0.86;                       // Halbachsen: Breite, Höhe, Tiefe
+  const narrow = (y) => (y < -0.1 ? 1 - 0.36 * Math.pow(Math.min(1, (-y - 0.1) / 0.9), 1.45) : 1 - 0.06 * Math.max(0, y - 0.55) / 0.45);
+  function bumps(x, y) {                                       // Gesichtsrelief (nur vorne)
+    return 0.24 * g2(x, y, 0, -0.1, 0.06, 0.16) + 0.1 * g2(x, y, 0, -0.26, 0.075, 0.055)          // Nasenrücken, Spitze
+      + 0.035 * (g2(x, y, -0.07, -0.3, 0.035, 0.03) + g2(x, y, 0.07, -0.3, 0.035, 0.03))           // Nasenflügel
+      - 0.1 * (g2(x, y, -0.29, 0.13, 0.11, 0.075) + g2(x, y, 0.29, 0.13, 0.11, 0.075))             // Augenhöhlen
+      + 0.035 * (g2(x, y, -0.29, 0.13, 0.07, 0.04) + g2(x, y, 0.29, 0.13, 0.07, 0.04))             // Augäpfel
+      + 0.085 * (g2(x, y, -0.27, 0.27, 0.17, 0.045) + g2(x, y, 0.27, 0.27, 0.17, 0.045))           // Brauenbogen
+      + 0.06 * (g2(x, y, -0.42, -0.06, 0.11, 0.1) + g2(x, y, 0.42, -0.06, 0.11, 0.1))              // Wangenknochen
+      - 0.03 * (g2(x, y, -0.36, -0.36, 0.1, 0.12) + g2(x, y, 0.36, -0.36, 0.1, 0.12))              // Wangen leicht eingefallen
+      + 0.05 * g2(x, y, 0, -0.44, 0.15, 0.035) + 0.045 * g2(x, y, 0, -0.56, 0.14, 0.035)           // Ober-/Unterlippe
+      + 0.03 * g2(x, y, 0, -0.37, 0.03, 0.04)                                                       // Philtrum
+      + 0.08 * g2(x, y, 0, -0.84, 0.17, 0.08);                                                     // Kinn
+  }
+  function headPt(phi, lam) {                                  // phi: Breite (-pi/2..pi/2), lam: Länge (0 = vorne)
+    const sphi = Math.sin(phi), y = HB * Math.sign(sphi) * Math.pow(Math.abs(sphi), 1.08), w = Math.pow(Math.cos(phi), 0.82) * narrow(y);
+    let x = HA * w * Math.sin(lam), z = HC * w * Math.cos(lam);
+    const front = Math.max(0, Math.cos(lam));
+    if (z < 0) z *= 1.18 - 0.3 * Math.max(0, -y) + 0.06 * Math.max(0, y); // Hinterkopf ausladender, unten zum Nacken schmaler
+    z += bumps(x, y) * 1.25 * front * front;
+    if (z < 0 && y < -0.15) x *= 1 - 0.32 * Math.min(1, (-y - 0.15) / 0.75) * Math.min(1, -z / 0.5); // Nacken schmaler
+    const side = Math.abs(Math.sin(lam)), sgn = Math.sign(Math.sin(lam)) || 1;   // Ohren
+    const ear = g2(y, z, 0.06, -0.08, 0.11, 0.055) * side ** 8;
+    x += sgn * 0.09 * ear;
+    return { x, y, z };
+  }
+  function frontPt(x, y) {                                     // Punkt auf der Gesichtsfläche zu (x, y)
+    const phi = Math.asin(Math.max(-1, Math.min(1, y / HB))), w = HA * Math.cos(phi) * narrow(y);
+    const lam = Math.asin(Math.max(-1, Math.min(1, x / Math.max(1e-3, w))));
+    return headPt(phi, lam);
+  }
   function buildMesh() {
-    const NY = 36, NU = 24, front = [], back = [];
-    for (let i = 0; i <= NY; i++) {
-      const y = 0.985 - 1.97 * i / NY, w = halfW(y), rf = [], rb = [];
-      for (let j = 0; j <= NU; j++) {
-        const u = -1 + 2 * j / NU, x = u * w * 0.985;
+    const NLAT = 54, NLON = 84, grid = [], neck = [];
+    for (let i = 0; i <= NLAT; i++) {
+      const phi = Math.PI / 2 - (i / NLAT) * (Math.PI / 2 + 1.22), row = [];
+      for (let j = 0; j <= NLON; j++) {
+        const lam = -Math.PI + (2 * Math.PI * j) / NLON, p = headPt(phi, lam);
         let hole = false;
-        for (const [ex, ey] of EYES) if (((x - ex) / (ERX * 1.05)) ** 2 + ((y - ey) / (ERY * 1.3)) ** 2 < 1) hole = true;
-        if (Math.abs(x) < MW * 0.92 && Math.abs(y - MY) < 0.022) hole = true;
-        rf.push(hole ? null : { x, y, z: depth(x, y), j: jawAt(x, y) });
-        rb.push({ x, y, z: -shell(x, y) * 0.92, j: 0 });
+        if (p.z > 0) {
+          for (const [ex, ey] of EYES) if (((p.x - ex) / (ERX * 1.02)) ** 2 + ((p.y - ey) / (ERY * 1.25)) ** 2 < 1) hole = true;
+          if (Math.abs(p.x) < MW * 0.9 && Math.abs(p.y - MY) < 0.02) hole = true;
+        }
+        p.j = p.z > 0 ? jawAt(p.x, p.y) : 0; p.hole = hole;
+        row.push(p);
       }
-      front.push(rf); back.push(rb);
+      grid.push(row);
     }
-    return { front, back };
+    for (let i = 0; i <= 10; i++) {                            // Hals
+      const y = -0.5 - i * 0.08, row = [];
+      for (let j = 0; j <= NLON; j++) { const lam = -Math.PI + (2 * Math.PI * j) / NLON; row.push({ x: 0.33 * Math.sin(lam), y, z: -0.2 + 0.34 * Math.cos(lam), j: 0, fade: Math.max(0, 1 - i / 9) ** 1.5 }); }
+      neck.push(row);
+    }
+    return { grid, neck };
   }
 
   /* ---------- Punkte erzeugen (einmal) ---------- */
@@ -187,7 +227,7 @@
     }
 
     const sway = reduced ? 0 : Math.sin(now * 0.00045) * 0.18;
-    const yaw = (mode === 'mesh' ? 0.32 + sway * 0.7 : sway) + look.x * 0.3, pitch = -0.04 + look.y * 0.2 + (reduced ? 0 : Math.sin(now * 0.0006) * 0.03);
+    const yaw = (mode === 'mesh' ? 0.42 + sway * 0.6 : sway) + look.x * 0.3, pitch = -0.04 + look.y * 0.2 + (reduced ? 0 : Math.sin(now * 0.0006) * 0.03);
     const cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), F = 3.2;
     const scanY = 1.3 - (((now * 0.00035) % 1) * 2.6);
     const browOff = alert ? 0.025 : speaking ? 0.008 * Math.sin(now * 0.006) : 0;
@@ -232,31 +272,39 @@
   function drawMesh(ctx, now, o) {
     if (!G) G = buildMesh();
     const { cx, cy, R, cyw, syw, cp, sp, F, scanY, speaking, alert } = o;
+    const RR = R * 0.92, ocy = cy + R * 0.08;
     const proj = (x, y, z) => {
       const x1 = x * cyw + z * syw, z1 = -x * syw + z * cyw;
       const y1 = y * cp - z1 * sp, z2 = y * sp + z1 * cp, k = F / (F - z2);
-      return [cx + x1 * R * k, cy - y1 * R * k, z2, k];
+      return [cx + x1 * RR * k, ocy - y1 * RR * k, z2, k, y];
     };
-    const B = 7, paths = Array.from({ length: B }, () => []);
-    const vert = (v) => { if (!v) return null; const y = v.y - (v.j ? openS * 0.1 * v.j : 0); const q = proj(v.x, y, v.z); q.push(y); return q; };
-    const bucket = (a, b) => {
-      let bri = 0.06 + 0.94 * Math.min(1, Math.max(0, ((a[2] + b[2]) / 2 + 0.5) / 1.15)) ** 1.8;
-      bri += 0.55 * Math.exp(-(((a[4] + b[4]) / 2 - scanY) ** 2) / 0.004);
-      return Math.max(0, Math.min(B - 1, Math.floor(bri * B)));
+    const B = 8, paths = Array.from({ length: B }, () => []);
+    const project = (rows) => rows.map((r) => r.map((v) => { const y = v.y - (v.j ? openS * 0.1 * v.j : 0); const q = proj(v.x, y, v.z); q.hole = v.hole; q.fade = v.fade == null ? 1 : v.fade; return q; }));
+    const P = project(G.grid), N = project(G.neck);
+    const seen = new Set();
+    const push = (a, b, key, light, fade) => {
+      if (seen.has(key)) return; seen.add(key);
+      let bri = (0.25 + 0.75 * light) * (0.35 + 0.65 * Math.min(1, Math.max(0, ((a[2] + b[2]) / 2 + 0.55) / 1.2)));
+      bri += 0.5 * Math.exp(-(((a[4] + b[4]) / 2 - scanY) ** 2) / 0.004);
+      bri *= fade;
+      paths[Math.max(0, Math.min(B - 1, Math.floor(bri * B)))].push(a, b);
     };
-    const addGrid = (rows, step) => {
-      const P2 = rows.map((r) => r.map(vert));
-      for (let i = 0; i < P2.length; i++) for (let j = 0; j < P2[i].length; j++) {
-        const a = P2[i][j]; if (!a) continue;
-        if (j + 1 < P2[i].length && P2[i][j + 1] && (step === 1 || i % step === 0)) { const b = P2[i][j + 1]; paths[bucket(a, b)].push(a, b); }
-        if (i + 1 < P2.length && P2[i + 1][j] && (step === 1 || j % step === 0)) { const b = P2[i + 1][j]; paths[bucket(a, b)].push(a, b); }
+    const quads = (Q, tag) => {
+      for (let i = 0; i + 1 < Q.length; i++) for (let j = 0; j + 1 < Q[i].length; j++) {
+        const a = Q[i][j], b = Q[i][j + 1], c = Q[i + 1][j + 1], d = Q[i + 1][j];
+        if (a.hole || b.hole || c.hole || d.hole) continue;
+        const area = (a[0] * b[1] - b[0] * a[1]) + (b[0] * c[1] - c[0] * b[1]) + (c[0] * d[1] - d[0] * c[1]) + (d[0] * a[1] - a[0] * d[1]);
+        if (area <= 0) continue;                                // Rückseite: verdeckt
+        const diag = Math.hypot(c[0] - a[0], c[1] - a[1]) * Math.hypot(d[0] - b[0], d[1] - b[1]) || 1;
+        const light = Math.min(1, Math.max(0, area / diag)) ** 0.6;   // frontal = hell, schräg = dunkler
+        const f = Math.min(a.fade, c.fade);
+        push(a, b, tag + i + ',' + j + 'h', light, f); push(d, c, tag + (i + 1) + ',' + j + 'h', light, f);
+        push(a, d, tag + i + ',' + j + 'v', light, f); push(b, c, tag + i + ',' + (j + 1) + 'v', light, f);
       }
-      return P2;
     };
-    addGrid(G.back, 2);
-    const PF = addGrid(G.front, 1);
-    const col = alert ? '190,225,255' : '120,190,255';
-    for (const pass of [[3.2, 0.10], [1.1, 0.75]]) {
+    quads(N, 'n'); quads(P, 'g');
+    const col = alert ? '200,230,255' : '125,195,255';
+    for (const pass of [[3.4, 0.09], [1.0, 0.8]]) {
       ctx.lineWidth = pass[0] * Math.max(0.6, R / 260);
       for (let b = 0; b < B; b++) {
         const segs = paths[b]; if (!segs.length) continue;
@@ -266,27 +314,34 @@
         ctx.stroke();
       }
     }
-    // leuchtende Knotenpunkte
-    const dot = R * 0.012;
-    for (const row of PF) for (const q of row) {
-      if (!q) continue;
-      const bri = Math.min(1, Math.max(0, (q[2] + 0.2) / 0.9)) ** 2;
-      if (bri < 0.25) continue;
-      ctx.globalAlpha = bri * 0.9; const r = dot * q[3];
+    // Knotenpunkte (nur vorne)
+    const dot = R * 0.0095;
+    for (let i = 0; i < P.length; i++) for (let j = 0; j < P[i].length; j++) {
+      const q = P[i][j]; if (q.hole || q[2] < 0.15) continue;
+      ctx.globalAlpha = Math.min(1, (q[2] - 0.15) / 0.6) * 0.85; const r = dot * q[3];
       ctx.drawImage(SPR.c, q[0] - r * 2, q[1] - r * 2, r * 4, r * 4);
     }
-    // Augen: helle Lidränder + Iris
-    for (const [ex, ey] of EYES) {
+    const line = (pts, rgb, a, w) => { ctx.globalAlpha = 1; ctx.strokeStyle = `rgba(${rgb},${a})`; ctx.lineWidth = w; ctx.beginPath(); pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke(); };
+    const onFace = (x, y, dz) => { const p = frontPt(x, y); return proj(p.x, p.y, p.z + dz); };
+    const lw = Math.max(1, R / 200);
+    // Augenbrauen: drei feine Linien je Seite, heben sich beim Zuhören
+    const browUp = alert ? 0.03 : speaking ? 0.008 * Math.sin(now * 0.006) : 0;
+    for (const sg of [-1, 1]) for (let k = 0; k < 3; k++) {
       const pts = [];
-      for (let t = 0; t <= 24; t++) { const a = (t / 24) * Math.PI * 2, x = ex + Math.cos(a) * ERX, y = ey + Math.sin(a) * ERY * lid; pts.push(proj(x, y, depth(x, y) + 0.01)); }
-      ctx.globalAlpha = 1; ctx.strokeStyle = `rgba(${alert ? '220,240,255' : '170,215,255'},0.7)`; ctx.lineWidth = Math.max(1, R / 220);
-      ctx.beginPath(); pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke();
-      if (lid > 0.35) { const q = proj(ex + look.x * 0.04, ey + look.y * 0.015, depth(ex, ey) + 0.02), r = R * 0.036 * q[3]; ctx.globalAlpha = 0.95; ctx.drawImage(speaking ? SPR.w : alert ? SPR.o : SPR.w, q[0] - r, q[1] - r, r * 2, r * 2); }
+      for (let t = 0; t <= 14; t++) { const u = t / 14, x = sg * (0.1 + u * 0.34), y = 0.255 + browUp + 0.045 * Math.sin(Math.PI * (0.25 + u * 0.75)) - u * 0.02 + k * 0.012; pts.push(onFace(x, y, 0.025)); }
+      line(pts, alert ? '225,242,255' : '190,225,255', 0.75 - k * 0.18, lw * 1.3);
+    }
+    // Augen: Lidränder (mandelförmig) + Iris
+    for (const [ex, ey] of EYES) {
+      const up = [], lo = [];
+      for (let t = 0; t <= 18; t++) { const u = -1 + (2 * t) / 18, x = ex + u * ERX, h = Math.sqrt(Math.max(0, 1 - u * u)); up.push(onFace(x, ey + ERY * 1.15 * h * lid, 0.012)); lo.push(onFace(x, ey - ERY * 0.8 * h * lid, 0.012)); }
+      line(up, '200,232,255', 0.6, lw); line(lo, '170,215,255', 0.4, lw * 0.8);
+      if (lid > 0.35) { const q = onFace(ex + look.x * 0.035, ey + look.y * 0.012, 0.03), r = R * 0.032 * q[3]; ctx.globalAlpha = 0.95; ctx.drawImage(speaking || alert ? SPR.w : SPR.o, q[0] - r, q[1] - r, r * 2, r * 2); }
     }
     // Lippen
-    const lip = (dy, drop) => { const pts = []; for (let t = 0; t <= 16; t++) { const x = -MW + (2 * MW * t) / 16, cur = 0.02 * Math.cos((x / MW) * Math.PI / 2); const y = MY + dy * cur - drop; pts.push(proj(x, y, depth(x, y) + 0.015)); } return pts; };
-    ctx.strokeStyle = `rgba(${speaking ? '235,245,255' : '170,215,255'},0.95)`; ctx.lineWidth = Math.max(1.2, R / 170);
-    for (const pts of [lip(1, -0.004), lip(-1, openS * 0.1)]) { ctx.beginPath(); pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke(); }
+    const lip = (dy, drop) => { const pts = []; for (let t = 0; t <= 16; t++) { const x = -MW + (2 * MW * t) / 16, cur = 0.018 * Math.cos((x / MW) * Math.PI / 2); pts.push(onFace(x, MY + dy * cur - drop, 0.015)); } return pts; };
+    line(lip(1, -0.003), speaking ? '235,245,255' : '175,218,255', 0.9, lw * 1.2);
+    line(lip(-1.3, openS * 0.1), speaking ? '235,245,255' : '175,218,255', 0.8, lw * 1.2);
   }
 
   function onPointer(e) {

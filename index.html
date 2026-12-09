@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Mars Jarvis">
-<meta name="theme-color" content="#03060a">
+<meta name="theme-color" content="#040405">
 <title>Mars Jarvis</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=8">
+<link rel="stylesheet" href="css/style.css?v=10">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body data-voice="idle">
@@ -256,47 +256,26 @@
 
     <!-- ===== EINSTELLUNGEN ===== -->
     <section class="view" id="view-settings" data-title="Einstellungen" data-sub="Verbindung, Stimme, Gerät">
-      <div class="set-grid">
-        <div class="panel hud">
-          <h3>Google-Konto & Drive</h3>
-          <div class="acct" id="acct"><div class="avatar" id="acctAvatar">?</div><div><b id="acctName">Nicht angemeldet</b><span id="acctMail">Daten liegen nur auf diesem Gerät</span></div></div>
-          <label class="field">OAuth-Client-ID
-            <input id="clientId" type="text" placeholder="1234…apps.googleusercontent.com" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
-          </label>
-          <p class="hint">Autorisierter JavaScript-Ursprung für diese Seite:<br><code id="originCode"></code> <button class="link" id="copyOrigin" type="button">Kopieren</button></p>
-          <div class="row wrap">
-            <button class="btn primary" id="connectBtn" type="button">Mit Google anmelden</button>
-            <button class="btn" id="disconnectBtn" type="button">Abmelden</button>
-          </div>
-          <p class="hint">Jarvis nutzt nur den Bereich <code>drive.file</code>: Er sieht ausschließlich Dateien, die er selbst angelegt hat.</p>
-        </div>
+      <div class="stabs" role="tablist">
+        <button class="stab" data-stab="look" role="tab">Jarvis & Aussehen</button>
+        <button class="stab" data-stab="voice" role="tab">Stimme</button>
+        <button class="stab" data-stab="ai" role="tab">KI-Gehirn</button>
+        <button class="stab" data-stab="pc" role="tab">PC & Apps</button>
+        <button class="stab" data-stab="acct" role="tab">Konto & Daten</button>
+      </div>
 
+      <div class="set-grid" data-stab-panel="look">
         <div class="panel hud">
-          <h3>KI-Gehirn</h3>
-          <p class="dim">Alles, was kein fester Befehl ist, beantwortet die KI – mit Jarvis’ Stimme, Satz für Satz.</p>
-          <label class="switch"><input type="checkbox" id="aiOn"><span>KI antwortet auf alles andere</span></label>
-          <label class="field">Anbieter
-            <select id="aiProvider"><option value="pollinations">Pollinations – gratis, ohne Schlüssel</option><option value="groq">Groq – gratis mit Schlüssel (sehr schnell)</option><option value="gemini">Google Gemini (kostenloser Schlüssel möglich)</option><option value="claude">Anthropic Claude</option></select>
-          </label>
-          <label class="field">API-Schlüssel (wird gemerkt, auch auf deinen anderen Geräten)
-            <input id="aiKey" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Schlüssel hier einfügen">
-          </label>
-          <p class="hint">Schlüssel erstellen: <a id="aiGet" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a></p>
-          <label class="field">Modell (leer = Standard)<input id="aiModel" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-          <div class="row wrap">
-            <button class="btn primary" id="aiTest" type="button">Verbindung testen</button>
-            <button class="btn" id="aiForget" type="button">Schlüssel löschen</button>
-          </div>
-        </div>
-
-        <div class="panel">
-          <h3>Stimme</h3>
+          <h3>Persönlichkeit & Gesicht</h3>
           <label class="field">Persönlichkeit
             <select id="setPersona"><option value="jarvis">Jarvis (Mann, britisch-trocken)</option><option value="stella">Stella (Frau, samtig-verführerisch)</option></select>
           </label>
-          <label class="field">Darstellung
-            <select id="setAvatar"><option value="mesh">3D-Gittergesicht</option><option value="face">3D-Punktgesicht</option><option value="reactor">Arc-Reaktor</option></select>
+          <label class="field">Gesicht
+            <select id="setAvatar"><option value="mesh">3D-Gitterkopf (holografisch)</option><option value="face">3D-Punktgesicht</option><option value="reactor">Arc-Reaktor</option></select>
           </label>
+        </div>
+        <div class="panel">
+          <h3>Zuhören</h3>
           <label class="field">Aktivierungswort<input id="setWake" type="text" autocapitalize="off" autocorrect="off"></label>
           <label class="field">Sprache
             <select id="setLang">
@@ -307,6 +286,14 @@
               <option value="en-GB">English (UK)</option>
             </select>
           </label>
+          <label class="switch"><input type="checkbox" id="setAuto"><span>Zuhören beim ersten Antippen automatisch starten</span></label>
+        </div>
+      </div>
+
+      <div class="set-grid" data-stab-panel="voice">
+        <div class="panel hud">
+          <h3>Stimme</h3>
+          <label class="switch"><input type="checkbox" id="setSpeak"><span>Gesprochene Antworten</span></label>
           <label class="field">Stimm-Engine
             <select id="setEngine"><option value="auto">Automatisch (Gemini-Stimme, sobald ein Schlüssel da ist)</option><option value="device">Gerätestimme (kostenlos, auch offline)</option><option value="gemini">Gemini-Stimme (sehr natürlich, braucht Gemini-Schlüssel)</option></select>
           </label>
@@ -317,37 +304,84 @@
             <select id="setSVoice"><option value="Sulafat">Sulafat – warm, samtig</option><option value="Kore">Kore – ruhig, klar</option><option value="Aoede">Aoede – leicht, luftig</option><option value="Leda">Leda – jung, sanft</option></select>
           </label>
           <label class="field" id="devVoiceWrap">Gerätestimme<select id="setVoice"></select></label>
+          <button class="btn primary" id="testVoice" type="button">Stimme testen</button>
+        </div>
+        <div class="panel">
+          <h3>Feineinstellung</h3>
           <label class="field">Tempo <output id="rateOut">1.0</output><input type="range" id="setRate" min="0.6" max="1.4" step="0.05"></label>
           <label class="field">Tonhöhe <output id="pitchOut">1.0</output><input type="range" id="setPitch" min="0.5" max="1.5" step="0.05"></label>
-          <label class="switch"><input type="checkbox" id="setSpeak"><span>Gesprochene Antworten</span></label>
-          <label class="switch"><input type="checkbox" id="setAuto"><span>Zuhören beim ersten Antippen automatisch starten</span></label>
-          <button class="btn" id="testVoice" type="button">Stimme testen</button>
+          <p class="hint">Tempo und Tonhöhe gelten für die Gerätestimme.</p>
         </div>
+      </div>
 
-        <div class="panel">
-          <h3>Jarvis als App</h3>
-          <p class="hint">Jarvis läuft dann in einem eigenen Fenster ohne Browser-Leiste, mit eigenem Symbol in der Taskleiste.</p>
-          <div class="row"><button class="btn primary" id="pwaInstall" type="button">Als App installieren</button></div>
-          <p class="hint" id="pwaHint">Am PC in Edge oder Chrome: oben rechts Menü „…“ → „Apps“ → „Diese Website als App installieren“. Oder nimm die Datei JARVIS-APP.bat aus dem PC-Helfer.</p>
-        </div>
-
-        <div class="panel">
-          <h3>PC-Helfer</h3>
-          <p class="dim">Damit Jarvis auf deinem PC Programme und Spiele öffnen kann („Jarvis, öffne Roblox“). Nur am PC in Edge oder Chrome, nicht am iPad.</p>
-          <p class="hint">1. <a href="pc-helfer/Jarvis-PC-Helfer.zip" download>PC-Helfer herunterladen</a> und entpacken. 2. START.bat doppelklicken. 3. Den angezeigten Schlüssel hier einfügen.</p>
-          <label class="field">Schlüssel des PC-Helfers
-            <input id="hpToken" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Schlüssel aus dem schwarzen Fenster">
+      <div class="set-grid" data-stab-panel="ai">
+        <div class="panel hud">
+          <h3>KI-Gehirn</h3>
+          <p class="dim">Alles, was kein fester Befehl ist, beantwortet die KI – mit Jarvis’ Stimme, Satz für Satz. Ist ein Anbieter am Limit, springt Jarvis automatisch zum nächsten.</p>
+          <label class="switch"><input type="checkbox" id="aiOn"><span>KI antwortet auf alles andere</span></label>
+          <label class="field">Anbieter
+            <select id="aiProvider"><option value="pollinations">Pollinations – gratis, ohne Schlüssel</option><option value="groq">Groq – gratis mit Schlüssel (sehr schnell)</option><option value="gemini">Google Gemini (kostenloser Schlüssel möglich)</option><option value="claude">Anthropic Claude</option></select>
           </label>
+          <label class="field">API-Schlüssel (wird gemerkt, auch auf deinen anderen Geräten)
+            <input id="aiKey" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Schlüssel hier einfügen">
+          </label>
+          <p class="hint">Schlüssel erstellen: <a id="aiGet" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a></p>
+          <div class="row wrap">
+            <button class="btn primary" id="aiTest" type="button">Verbindung testen</button>
+            <button class="btn" id="aiForget" type="button">Schlüssel löschen</button>
+          </div>
+          <details class="more"><summary>Erweitert</summary>
+            <label class="field">Modell (leer = Standard)<input id="aiModel" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+          </details>
+        </div>
+      </div>
+
+      <div class="set-grid" data-stab-panel="pc">
+        <div class="panel hud">
+          <h3>PC-Helfer & JARVIS X</h3>
+          <p class="dim">Damit Jarvis auf deinem PC Programme, Spiele und Musik startet und mit JARVIS X auch den Bildschirm steuert. Nur am PC in Edge oder Chrome.</p>
           <div class="row wrap">
             <button class="btn primary" id="hpPair" type="button">Automatisch verbinden</button>
             <button class="btn" id="hpTest" type="button">Verbindung testen</button>
             <button class="btn" id="hpForget" type="button">Entfernen</button>
           </div>
           <p class="hint" id="hpStatus"></p>
-          <p class="hint">Mit JARVIS X (Desktop-Symbol „JARVIS X“) steuert Jarvis auch den Bildschirm: „Was steht da für eine Fehlermeldung?“, „Stell einen Timer auf 20 Minuten“, „Wie ausgelastet ist mein PC?“. Vor jedem Klick fragt er hier nach.</p>
-          <p class="hint">Befehle am PC: „Öffne Chrome / irgendein Spiel“, „Spiel Musik von Ado“, „Spiel Numb auf Spotify“, „schließe Roblox“, „gibt es Updates?“, „ist mein Headset verbunden?“, „Mach einen Screenshot“, „lauter“, „leiser“, „Pause“, „nächster Titel“, „sperre den PC“. Am Handy/iPad: In der Kurzbefehle-App einen Kurzbefehl anlegen (z. B. „Jarvis Screenshot“ oder „Öffne Roblox“) und sagen: „Kurzbefehl Jarvis Screenshot“.</p>
+          <details class="more"><summary>Schlüssel von Hand eingeben</summary>
+            <label class="field">Schlüssel des PC-Helfers
+              <input id="hpToken" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Schlüssel aus token.txt">
+            </label>
+            <p class="hint"><a href="pc-helfer/Jarvis-PC-Helfer.zip" download>PC-Helfer herunterladen</a>, entpacken, START.bat doppelklicken.</p>
+          </details>
+          <details class="more"><summary>Beispiel-Befehle</summary>
+            <p class="hint">„Öffne Steam / irgendein Spiel“, „Spiel Musik von Ado“, „Spiel Numb auf Spotify“, „Schließe Roblox“, „Gibt es Updates?“, „Ist mein Headset verbunden?“, „Mach einen Screenshot“, „Lauter“, „Leiser“, „Pause“, „Nächster Titel“, „Sperre den PC“.</p>
+            <p class="hint">Mit JARVIS X: „Was steht da für eine Fehlermeldung?“, „Stell einen Timer auf 20 Minuten“, „Wie ausgelastet ist mein PC?“ – vor jedem Klick fragt er nach.</p>
+            <p class="hint">Am Handy/iPad: In der Kurzbefehle-App einen Kurzbefehl anlegen (z. B. „Jarvis Screenshot“) und sagen: „Kurzbefehl Jarvis Screenshot“.</p>
+          </details>
         </div>
+        <div class="panel">
+          <h3>Jarvis als App</h3>
+          <p class="hint">Eigenes Fenster ohne Browser-Leiste, mit eigenem Symbol in der Taskleiste.</p>
+          <div class="row"><button class="btn primary" id="pwaInstall" type="button">Als App installieren</button></div>
+          <p class="hint" id="pwaHint">Am PC in Edge oder Chrome: Menü „…“ → „Apps“ → „Diese Website als App installieren“.</p>
+        </div>
+      </div>
 
+      <div class="set-grid" data-stab-panel="acct">
+        <div class="panel hud">
+          <h3>Google-Konto & Drive</h3>
+          <div class="acct" id="acct"><div class="avatar" id="acctAvatar">?</div><div><b id="acctName">Nicht angemeldet</b><span id="acctMail">Daten liegen nur auf diesem Gerät</span></div></div>
+          <div class="row wrap">
+            <button class="btn primary" id="connectBtn" type="button">Mit Google anmelden</button>
+            <button class="btn" id="disconnectBtn" type="button">Abmelden</button>
+          </div>
+          <p class="hint">Jarvis nutzt nur den Bereich <code>drive.file</code>: Er sieht ausschließlich Dateien, die er selbst angelegt hat.</p>
+          <details class="more"><summary>Erweitert (Google-Client)</summary>
+            <label class="field">OAuth-Client-ID
+              <input id="clientId" type="text" placeholder="1234…apps.googleusercontent.com" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+            </label>
+            <p class="hint">Autorisierter JavaScript-Ursprung für diese Seite:<br><code id="originCode"></code> <button class="link" id="copyOrigin" type="button">Kopieren</button></p>
+          </details>
+        </div>
         <div class="panel">
           <h3>Dieses Gerät</h3>
           <p class="dim">Jarvis hält eine Arbeitskopie im Browser, damit er auch ohne Netz funktioniert. Die dauerhafte Ablage ist <b>jarvis-data.json</b> in deinem Google Drive.</p>
@@ -368,20 +402,20 @@
   </div>
 </div>
 
-<script src="js/config.js?v=23"></script>
-<script src="js/util.js?v=23"></script>
-<script src="js/auth.js?v=23"></script>
-<script src="js/drive.js?v=23"></script>
-<script src="js/memory.js?v=23"></script>
-<script src="js/notes.js?v=23"></script>
-<script src="js/tasks.js?v=23"></script>
-<script src="js/voice.js?v=23"></script>
-<script src="js/ai.js?v=23"></script>
-<script src="js/helper.js?v=23"></script>
-<script src="js/agent.js?v=23"></script>
-<script src="js/face.js?v=23"></script>
-<script src="js/commands.js?v=23"></script>
-<script src="js/ui.js?v=23"></script>
-<script src="js/app.js?v=23"></script>
+<script src="js/config.js?v=25"></script>
+<script src="js/util.js?v=25"></script>
+<script src="js/auth.js?v=25"></script>
+<script src="js/drive.js?v=25"></script>
+<script src="js/memory.js?v=25"></script>
+<script src="js/notes.js?v=25"></script>
+<script src="js/tasks.js?v=25"></script>
+<script src="js/voice.js?v=25"></script>
+<script src="js/ai.js?v=25"></script>
+<script src="js/helper.js?v=25"></script>
+<script src="js/agent.js?v=25"></script>
+<script src="js/face.js?v=25"></script>
+<script src="js/commands.js?v=25"></script>
+<script src="js/ui.js?v=25"></script>
+<script src="js/app.js?v=25"></script>
 </body>
 </html>
