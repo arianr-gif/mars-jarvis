@@ -47,7 +47,7 @@
   }
 
   MJ.Helper = {
-    configured: () => !!token(),
+    configured: () => !!token(), token,
     setToken, webUrl,
     ping: () => call('/ping'),
     apps: () => call('/apps'),

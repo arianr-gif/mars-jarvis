@@ -2,7 +2,7 @@
 (function () {
   const MJ = window.MJ;
   const { $, $$, toast, modal, esc } = MJ.util;
-  const { Memory, Notes, Tasks, Voice, Auth, UI, Commands, AI, Helper } = MJ;
+  const { Memory, Notes, Tasks, Voice, Auth, UI, Commands, AI, Helper, Agent } = MJ;
   const S = () => Memory.settings();
   const VIEWS = ['home', 'notes', 'tasks', 'memory', 'voice', 'settings'];
 
@@ -49,11 +49,18 @@
     const nm = text.match(/^(?:(?:hey|hallo|ok|okay)\s+)?(stella|jarvis)\b/i);
     const want = who || (nm && nm[1].toLowerCase());
     if (want && want !== (S().persona || 'jarvis')) setPersona(want, { quiet: true });
+    if (Agent.pending() && /^(?:ja|jo|jep|ok|okay|mach|mach das|klar|sicher|gerne|yes|nein|no|nö|stopp|stop|abbrechen|lass es)\b/i.test(text.replace(/^(?:jarvis|stella)[\s,]*/i, ''))) {
+      const yes = !/^(?:nein|no|nö|stopp|stop|abbrechen|lass es)/i.test(text.replace(/^(?:jarvis|stella)[\s,]*/i, ''));
+      $(yes ? '#modalOk' : '#modalCancel').click();
+      return;
+    }
     const r = Commands.run(text);
     if (r.action === 'open') return openFlow(text, source, r);
     if (r.action === 'pc') return pcFlow(text, source, r);
     if (r.action === 'close') return closeFlow(text, source, r);
     if (r.action === 'shortcut') return shortcutFlow(text, source, r);
+    if (r.unknown && Agent.pending()) return; // Antwort auf eine Rückfrage läuft über den Dialog
+    if (r.unknown && wantsAgent(text)) return agentFlow(text, source, r.lang);
     if (r.unknown && AI.configured()) return askAI(text, source, r.lang);
     if (r.unknown && !aiHinted) { aiHinted = true; r.reply += r.lang === 'en' ? ' Connect an AI in settings and I will answer anything.' : ' Verbinde unter Einstellungen eine KI, dann antworte ich auf alles.'; }
     Memory.addMemory('conversations', { role: 'user', text, source });
@@ -214,8 +221,48 @@
 
   /* ---------- KI-Antwort (Streaming + satzweise sprechen) ---------- */
   let aiHinted = false;
-  async function askAI(text, source, lang) {
+  /* ---------- JARVIS X: Aufgaben am Bildschirm ---------- */
+  const AGENT_RX = /\b(bildschirm|screen|klick\w*|tipp\w*|eintipp\w*|schreib\w* (?:in|ins|im|bei)|fenster|datei\w*|ordner|download\w*|pc|computer|laptop|cpu|ram|arbeitsspeicher|akku|festplatte|speicherplatz|timer|wecker|lautstärke|siehst|steht da|fehlermeldung|programm\w*|einstellung\w*|powershell|ipconfig|ausgelastet|auslastung|internet ?verbindung|wlan|bluetooth|mach (?:mir )?(?:das|den|die|es) (?:auf|zu|an|aus)|such\w* (?:nach|auf|in|im)|jarvis x)\b/i;
+  function wantsAgent(text) { return AGENT_RX.test(text) && agentReady; }
+  let agentReady = false;
+  async function refreshAgent() { agentReady = await Agent.available(); }
+  refreshAgent(); setInterval(refreshAgent, 30000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshAgent(); });
+
+  async function agentFlow(text, source, lang) {
     Memory.addMemory('conversations', { role: 'user', text, source });
+    const tr = $('#transcript'); tr.classList.remove('interim');
+    const you = `<span class="you">„${esc(text)}“</span>`;
+    tr.innerHTML = you + '<span class="jr">JARVIS X arbeitet …</span>';
+    Voice.setThinking(true);
+    let res;
+    try {
+      res = await Agent.run(text, async (q) => {
+        Voice.setThinking(false);
+        const nice = q.replace(/^Darf ich:\s*/i, 'Darf ich ').replace(/\?*$/, '?');
+        tr.innerHTML = you + `<span class="jr">${esc(nice)}</span>`;
+        Voice.speak(nice + ' Ja oder nein?', lang);
+        if (source === 'voice' && Voice.isWake()) Voice.setAwake(20000);
+        const ok = await MJ.util.modal({ title: 'JARVIS X fragt', message: nice, value: null, okLabel: 'Ja, mach' });
+        Voice.stopSpeaking();
+        Voice.setThinking(true);
+        tr.innerHTML = you + '<span class="jr">JARVIS X arbeitet …</span>';
+        return ok === true;
+      });
+    } catch (e) { res = { reply: e.message, error: 'down' }; agentReady = false; }
+    Voice.setThinking(false);
+    if (res.error && res.error !== 'timeout' && AI.configured()) {
+      if (res.error === 'limit') toast('JARVIS X ist im Gemini-Limit – ich antworte ohne Bildschirmsteuerung.', { ms: 6000 });
+      return askAI(text, source, lang, true);
+    }
+    Memory.addMemory('conversations', { role: 'jarvis', text: res.reply });
+    tr.innerHTML = you + `<span class="jr">${esc(res.reply)}</span>`;
+    if (!$('#view-voice').classList.contains('active') || S().muted || !S().speak) toast(res.reply.slice(0, 220), { type: res.error ? 'err' : 'ok', ms: 6000 });
+    Voice.speak(res.reply, lang);
+  }
+
+  async function askAI(text, source, lang, logged) {
+    if (!logged) Memory.addMemory('conversations', { role: 'user', text, source });
     const tr = $('#transcript');
     tr.classList.remove('interim');
     const you = `<span class="you">„${esc(text)}“</span>`;
@@ -498,8 +545,12 @@
     const k = $('#hpToken').value.trim(); if (k) Helper.setToken(k); fillHelper();
     if (!Helper.configured()) { hpStatus('Bitte zuerst den Schlüssel einfügen.', false); return; }
     hpStatus('Teste …', false);
-    try { await Helper.ping(); const a = await Helper.apps(); hpStatus(`Verbunden. Bekannte Einträge: ${(a.apps || []).map((x) => x.label).join(', ')}.`, true); }
-    catch (e) { hpStatus(e.message, false); }
+    let msg = '', good = false;
+    try { await Helper.ping(); const a = await Helper.apps(); msg = `PC-Helfer verbunden. Bekannte Einträge: ${(a.apps || []).map((x) => x.label).join(', ')}.`; good = true; }
+    catch (e) { msg = e.message; }
+    agentReady = await Agent.available(true);
+    msg += agentReady ? ' JARVIS X (Bildschirm-Steuerung) ist verbunden.' : ' JARVIS X läuft nicht (optional: Desktop-Symbol „JARVIS X“ starten).';
+    hpStatus(msg, good || agentReady);
   });
 
   $('#setWake').addEventListener('change', (e) => {
