@@ -6,11 +6,11 @@
   const { ls } = MJ.util;
   const KEY = 'mj.helper.v1';
   const cfg = () => { try { return JSON.parse(ls.get(KEY, '{}')) || {}; } catch (e) { return {}; } };
-  const token = () => (cfg().token || '').trim();
+  const token = () => (cfg().token || MJ.Memory.vault().helper || '').trim();
   const base = () => `http://127.0.0.1:${cfg().port || 47800}`;
   const norm = (s) => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
-  function setToken(t) { const c = cfg(); c.token = String(t || '').trim(); ls.set(KEY, JSON.stringify(c)); }
+  function setToken(t) { const c = cfg(); c.token = String(t || '').trim(); ls.set(KEY, JSON.stringify(c)); MJ.Memory.setVault('helper', c.token); }
 
   async function call(path, body, ms) {
     const ac = new AbortController();

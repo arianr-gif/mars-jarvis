@@ -27,6 +27,17 @@
     UI.home(d); UI.notes(); UI.tasks(); UI.memory(d); UI.history(d); UI.account();
   }
   Memory.on(renderAll);
+  // Schlüssel, die bisher nur auf diesem Gerät lagen, einmalig ins Gedächtnis übernehmen (damit sie überall gemerkt werden)
+  function migrateKeys() {
+    try {
+      const v = Memory.vault(), loc = JSON.parse(localStorage.getItem('mj.ai.keys.v1') || '{}') || {};
+      Object.keys(loc).forEach((p) => { if (loc[p] && !v[p]) Memory.setVault(p, loc[p]); });
+      const h = (JSON.parse(localStorage.getItem('mj.helper.v1') || '{}') || {}).token;
+      if (h && !v.helper) Memory.setVault('helper', h);
+    } catch (e) {}
+  }
+  Memory.on(() => setTimeout(migrateKeys, 0));
+  setTimeout(migrateKeys, 3000);
   Memory.onStatus((s) => { UI.sync(s); UI.memory(Memory.get()); });
 
   /* ---------- Befehle ausführen (Sprache oder getippt) ---------- */
@@ -357,7 +368,7 @@
     try { await Memory.loadMemory(); toast('Gedächtnis aus Drive geladen.', { type: 'ok' }); } catch (e) { toast(e.message, { type: 'err' }); }
   });
   $('#memDownload').addEventListener('click', () => {
-    const blob = new Blob([JSON.stringify(Memory.get(), null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify(Memory.get(), Memory.hideVault, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `jarvis-data-${new Date().toLocaleDateString('sv-SE')}.json`;
@@ -458,7 +469,7 @@
   $('#aiKey').addEventListener('change', (e) => {
     const k = e.target.value.trim();
     if (!k) return;
-    AI.setKey(AI.provider(), k); fillAI(); toast('Schlüssel gespeichert – nur auf diesem Gerät.', { type: 'ok' });
+    AI.setKey(AI.provider(), k); fillAI(); toast('Schlüssel gespeichert – Jarvis merkt ihn sich, auch auf deinen anderen Geräten (über dein Google Drive).', { type: 'ok', ms: 6000 });
   });
   $('#aiForget').addEventListener('click', () => { AI.setKey(AI.provider(), ''); AI.reset(); fillAI(); toast('Schlüssel von diesem Gerät gelöscht.'); });
   $('#aiTest').addEventListener('click', async () => {
@@ -481,7 +492,7 @@
   /* PC-Helfer */
   const hpStatus = (m, ok) => { const e = $('#hpStatus'); e.textContent = m; e.style.color = ok ? 'var(--ok)' : ''; };
   function fillHelper() { $('#hpToken').value = ''; $('#hpToken').placeholder = Helper.configured() ? '✓ Schlüssel gespeichert (zum Ändern neu einfügen)' : 'Schlüssel aus dem schwarzen Fenster'; }
-  $('#hpToken').addEventListener('change', (e) => { if (e.target.value.trim()) { Helper.setToken(e.target.value); fillHelper(); toast('Schlüssel gespeichert – nur auf diesem Gerät.', { type: 'ok' }); } });
+  $('#hpToken').addEventListener('change', (e) => { if (e.target.value.trim()) { Helper.setToken(e.target.value); fillHelper(); toast('Schlüssel gespeichert – Jarvis merkt ihn sich, auch auf deinen anderen Geräten (über dein Google Drive).', { type: 'ok', ms: 6000 }); } });
   $('#hpForget').addEventListener('click', () => { Helper.setToken(''); fillHelper(); hpStatus('', false); toast('PC-Helfer-Schlüssel entfernt.'); });
   $('#hpTest').addEventListener('click', async () => {
     const k = $('#hpToken').value.trim(); if (k) Helper.setToken(k); fillHelper();

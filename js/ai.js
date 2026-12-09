@@ -18,8 +18,8 @@
   let history = []; // { role:'user'|'assistant', text }
 
   function keys() { try { return JSON.parse(ls.get(KEYS, '{}')) || {}; } catch (e) { return {}; } }
-  const getKey = (p) => { p = p || provider(); return PROVIDERS[p].nokey ? 'frei' : (keys()[p] || '').trim(); };
-  function setKey(p, k) { const o = keys(); k = String(k || '').trim(); if (k) o[p] = k; else delete o[p]; ls.set(KEYS, JSON.stringify(o)); }
+  const getKey = (p) => { p = p || provider(); if (PROVIDERS[p].nokey) return 'frei'; return (keys()[p] || MJ.Memory.vault()[p] || '').trim(); };
+  function setKey(p, k) { const o = keys(); k = String(k || '').trim(); if (k) o[p] = k; else delete o[p]; ls.set(KEYS, JSON.stringify(o)); MJ.Memory.setVault(p, k); } // lokal + in deinem Drive gemerkt
   const provider = () => (PROVIDERS[S().aiProvider] ? S().aiProvider : 'gemini');
   // Diese Modelle antworten im Streaming nicht zuverlässig (hängen) – dann lieber das schnelle Standardmodell
   const HANGS = new Set(['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-2.5-flash']);

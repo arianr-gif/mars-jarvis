@@ -135,7 +135,7 @@
       <li class="card" data-id="${esc(r.id)}"><div class="body">${esc(r.topic || r.text || '')}<span class="meta">${esc(r.status || 'offen')} · ${esc(ago(r.created))}</span></div>
       <div class="acts"><button class="mini-btn del" data-act="del" aria-label="Thema löschen">${IC.del}</button></div></li>`).join('')
       : '<li class="empty">Noch keine Themen. Sag „Jarvis, recherchiere später Mars-Kolonien“.</li>';
-    if (!memEditing) { $('#memJson').value = JSON.stringify(d, null, 2); $('#memJsonMsg').textContent = ''; }
+    if (!memEditing) { $('#memJson').value = JSON.stringify(d, MJ.Memory.hideVault, 2); $('#memJsonMsg').textContent = ''; }
   }
 
   /* ---------- Verlauf ---------- */

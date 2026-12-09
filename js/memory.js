@@ -130,14 +130,17 @@
 
   function clearCollection(coll) { data[coll] = []; touch(); }
 
-  function replaceMemory(obj) { const keep = data.updatedAt; data = normalize(obj); data.updatedAt = keep; touch(); }
+  function replaceMemory(obj) { const keep = data.updatedAt, vault = data.settings.vault; data = normalize(obj); data.updatedAt = keep; if (!data.settings.vault || typeof data.settings.vault !== 'object') data.settings.vault = vault; touch(); }
+  const hideVault = (k, v) => (k === 'vault' ? '(versteckt)' : v);
+  function vault() { const v = data.settings.vault; return v && typeof v === 'object' ? v : {}; }
+  function setVault(k, val) { const v = { ...vault() }; if (val) v[k] = val; else delete v[k]; data.settings = { ...data.settings, vault: v }; touch(); }
 
   function clearLocal() { ls.del(CACHE); data = blank(); dirty = false; fileId = null; lastSync = 0; emit(); setStatus(MJ.Drive.ready() ? 'synced' : 'local'); }
 
   MJ.Memory = {
     loadMemory, saveMemory, addMemory, editMemory, deleteMemory, replaceMemory, clearCollection, clearLocal,
     get: () => data,
-    settings: () => data.settings,
+    settings: () => data.settings, vault, setVault, hideVault,
     info: () => ({ fileId, lastSync, dirty, status, statusMsg, bytes: new Blob([JSON.stringify(data)]).size }),
     on: (f) => listeners.add(f),
     onStatus: (f) => statusListeners.add(f),
