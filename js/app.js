@@ -607,12 +607,12 @@
   /* ---------- Start ---------- */
   function mountAvatar() {
     const face = S().avatar !== 'reactor' && MJ.Face;
-    if (MJ.Face && MJ.Face.setMode) MJ.Face.setMode(S().avatar === 'mesh' || S().avatar === 'holo' ? S().avatar : 'dots');
+    if (MJ.Face && MJ.Face.setMode) MJ.Face.setMode(['mesh', 'holo', 'pts'].includes(S().avatar) ? S().avatar : 'dots');
     ['#reactorHome', '#reactorVoice'].forEach((id) => { $(id).innerHTML = face ? MJ.Face.svg() : UI.reactorSVG(); $(id).classList.toggle('has-face', !!face); });
     if (MJ.Face) { MJ.Face.setFemale(S().persona === 'stella'); MJ.Face.refresh(); }
     UI.voiceState(Voice.state());
   }
-  if (!S().holoShown) { setS({ meshShown: true, holoShown: true, avatar: 'holo' }); } // neues Hologramm-Gesicht einmal aktivieren
+  if (!S().ptsShown) { setS({ meshShown: true, holoShown: true, ptsShown: true, avatar: 'pts' }); } // neuen Punkte-Kopf einmal aktivieren
   mountAvatar(); applyPersona();
   Voice.on('word', () => MJ.Face && MJ.Face.word());
   $('#setAvatar').addEventListener('change', (e) => { setS({ avatar: e.target.value }); mountAvatar(); });

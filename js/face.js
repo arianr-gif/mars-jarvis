@@ -257,12 +257,13 @@
     }
 
     const sway = reduced ? 0 : Math.sin(now * 0.00045) * 0.18;
-    const yaw = (mode === 'mesh' ? sway * 0.8 : sway) + look.x * 0.3, pitch = -0.04 + look.y * 0.2 + (reduced ? 0 : Math.sin(now * 0.0006) * 0.03);
+    const yaw = (mode === 'mesh' ? sway * 0.8 : mode === 'pts' ? (V.square ? -0.2 : 0) + sway * 0.7 : sway) + look.x * 0.3, pitch = -0.04 + look.y * 0.2 + (reduced ? 0 : Math.sin(now * 0.0006) * 0.03);
     const cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), F = 3.2;
     const scanY = 1.3 - (((now * 0.00035) % 1) * 2.6);
     const browOff = alert ? 0.025 : speaking ? 0.008 * Math.sin(now * 0.006) : 0;
     const dot = R * 0.0135;
 
+    if (mode === 'pts') { drawPtsHead(ctx, now, { cx, cy, R, cyw, syw, cp, sp, F, scanY, speaking, alert }); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; return; }
     if (mode === 'mesh') { drawMesh(ctx, now, { cx, cy, R, cyw, syw, cp, sp, F, scanY, speaking, alert }); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; return; }
 
     for (const p of P) {
@@ -381,6 +382,64 @@
     const lip = (dy, drop) => { const pts = []; for (let t = 0; t <= 20; t++) { const u = -1 + 2 * t / 20, x = u * MW, bow = dy > 0 ? 0.022 * Math.cos(u * Math.PI / 2) - 0.008 * Math.exp(-(u * u) / 0.02) + 0.006 * Math.exp(-((Math.abs(u) - 0.22) ** 2) / 0.01) : 0.026 * Math.cos(u * Math.PI / 2); pts.push(onFace(x, MY + (dy > 0 ? bow : -bow) - drop, 0.015)); } return pts; };
     line(lip(1, -0.003), speaking ? '235,245,255' : '175,218,255', 0.9, lw * 1.2);
     line(lip(-1, openS * 0.1), speaking ? '235,245,255' : '175,218,255', 0.8, lw * 1.2);
+  }
+
+  /* ---------- Punkte-Kopf: ganzer Kopf aus leuchtenden Punkten, mit Licht und Schatten ---------- */
+  let PK = null;
+  function buildPts() {
+    V = F ? VAR.stella : VAR.jarvis; HA = V.ha; holoDeep = 1.4;
+    const pts = [], NLAT = 96, NLON = 132, e = 0.004;
+    let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i <= NLAT; i++) for (let j = 0; j < NLON; j++) {
+      const phi = Math.PI / 2 - 0.04 - ((i + (rnd() - 0.5) * 0.7) / NLAT) * (Math.PI / 2 + 1.12);
+      const lam = -Math.PI + ((j + (rnd() - 0.5) * 0.7) / NLON) * 2 * Math.PI;
+      const p = headPt(phi, lam), a = headPt(phi + e, lam), b = headPt(phi, lam + e);
+      const ux = a.x - p.x, uy = a.y - p.y, uz = a.z - p.z, vx = b.x - p.x, vy = b.y - p.y, vz = b.z - p.z;
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+      if (nx * p.x + ny * p.y + nz * (p.z + 0.1) < 0) { nx = -nx; ny = -ny; nz = -nz; }
+      let hole = false;
+      if (p.z > 0) for (const [ex, ey] of EYES) if (((p.x - ex) / ERX) ** 2 + ((p.y - ey) / (ERY * 1.1)) ** 2 < 1) hole = true;
+      if (hole) continue;
+      const hair = V.square && p.y > 0.5 + 0.12 * Math.abs(Math.sin(lam)) - 0.15 * Math.max(0, -Math.cos(lam)) + 0.03;
+      pts.push({ x: p.x, y: p.y, z: p.z, nx, ny, nz, j: p.z > 0 ? jawAt(p.x, p.y) : 0, hair });
+    }
+    holoDeep = 1;
+    return pts;
+  }
+  function drawPtsHead(ctx, now, o) {
+    if (!PK) PK = buildPts();
+    const { cx, cy, R, cyw, syw, cp, sp, F: FF, scanY, speaking, alert } = o;
+    const RR = R * 0.95, oy = cy + R * 0.04;
+    const L = [-0.3, 0.38, 0.87], dot = R * 0.0095;
+    for (const p of PK) {
+      const y = p.y - (p.j ? openS * 0.1 * p.j : 0);
+      const x1 = p.x * cyw + p.z * syw, z1 = -p.x * syw + p.z * cyw, y1 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
+      const nx1 = p.nx * cyw + p.nz * syw, nz1 = -p.nx * syw + p.nz * cyw, ny1 = p.ny * cp - nz1 * sp, nz2 = p.ny * sp + nz1 * cp;
+      if (nz2 < -0.05) continue;                                      // Rückseite verdeckt
+      const k = FF / (FF - z2), sx = cx + x1 * RR * k, sy = oy - y1 * RR * k;
+      const sh = Math.max(0, nx1 * L[0] + ny1 * L[1] + nz2 * L[2]);
+      let bri = 0.1 + 0.9 * sh ** 2.2;
+      bri += 0.45 * Math.exp(-((p.y - scanY) ** 2) / 0.003);
+      const rim = Math.max(0, 1 - nz2 * 4) * 0.15;                    // Kantenlicht an der Silhouette
+      ctx.globalAlpha = Math.min(1, (p.hair ? 0.75 : 1) * (bri + rim));
+      const r = dot * k * (p.hair ? 0.9 : 1) * (0.75 + 0.5 * sh);
+      ctx.drawImage(SPR.c, sx - r * 2, sy - r * 2, r * 4, r * 4);
+    }
+    const fp = (x, y, dz) => { const p = frontPt(x, y); const z = p.z + dz; const x1 = p.x * cyw + z * syw, z1 = -p.x * syw + z * cyw, y1 = p.y * cp - z1 * sp, z2 = p.y * sp + z1 * cp, k = FF / (FF - z2); return [cx + x1 * RR * k, oy - y1 * RR * k, k]; };
+    // Augen: Lidränder aus Punkten + leuchtende Iris
+    for (const [ex, ey] of EYES) {
+      for (let t = 0; t <= 26; t++) {
+        const u = -1 + (2 * (t % 14)) / 13, up = t < 14, h = Math.sqrt(Math.max(0, 1 - u * u));
+        const q = fp(ex + u * ERX * 0.92, ey + (up ? 1.0 : -0.7) * ERY * h * lid, 0.012), r = dot * 0.95 * q[2];
+        ctx.globalAlpha = up ? 0.75 : 0.45; ctx.drawImage(SPR.w, q[0] - r * 2, q[1] - r * 2, r * 4, r * 4);
+      }
+      if (lid > 0.3) { const q = fp(ex + look.x * 0.03, ey + look.y * 0.01, 0.02), r = R * 0.03 * q[2]; ctx.globalAlpha = 1; ctx.drawImage(alert || speaking ? SPR.w : SPR.o, q[0] - r, q[1] - r, r * 2, r * 2); }
+    }
+    // Lippen aus Punkten
+    for (const [dy, drop] of [[1, -0.003], [-1, openS * 0.1]]) for (let t = 0; t <= 22; t++) {
+      const u = -1 + 2 * t / 22, bow = 0.018 * Math.cos(u * Math.PI / 2), q = fp(u * MW * 0.85, MY + dy * bow - drop, 0.015), r = dot * 0.9 * q[2];
+      ctx.globalAlpha = speaking ? 0.95 : 0.55; ctx.drawImage(speaking ? SPR.w : SPR.o, q[0] - r * 2, q[1] - r * 2, r * 4, r * 4);
+    }
   }
 
   /* ---------- Hologramm: kantiges Low-Poly-Gesicht über einem Projektor ---------- */
@@ -503,5 +562,5 @@
   window.addEventListener('pointermove', onPointer, { passive: true });
   window.addEventListener('pointerdown', onPointer, { passive: true });
 
-  MJ.Face = { setMode: (m) => { mode = m === 'mesh' || m === 'holo' ? m : 'dots'; }, svg, refresh, setFemale: (b) => { b = !!b; if (b !== F) { F = b; P = null; G = null; H = null; } }, word: () => { pulse = Math.min(0.6, pulse + 0.45); } };
+  MJ.Face = { setMode: (m) => { mode = m === 'mesh' || m === 'holo' || m === 'pts' ? m : 'dots'; }, svg, refresh, setFemale: (b) => { b = !!b; if (b !== F) { F = b; P = null; G = null; H = null; PK = null; } }, word: () => { pulse = Math.min(0.6, pulse + 0.45); } };
 })();
