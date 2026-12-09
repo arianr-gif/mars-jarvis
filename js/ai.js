@@ -11,7 +11,8 @@
     gemini: { name: 'Google Gemini', model: 'gemini-3.5-flash-lite', link: 'https://aistudio.google.com/apikey' },
     claude: { name: 'Anthropic Claude', model: 'claude-haiku-5-5', link: 'https://console.anthropic.com/settings/keys' },
     groq: { name: 'Groq (gratis)', model: 'llama-3.3-70b-versatile', link: 'https://console.groq.com/keys', url: 'https://api.groq.com/openai/v1/chat/completions' },
-    pollinations: { name: 'Pollinations (gratis, ohne Schlüssel)', model: 'openai-fast', link: 'https://pollinations.ai', url: 'https://text.pollinations.ai/openai', nokey: true }
+    pollinations: { name: 'Pollinations (gratis, ohne Schlüssel)', model: 'openai-fast', link: 'https://pollinations.ai', url: 'https://text.pollinations.ai/openai', nokey: true },
+    ollama: { name: 'Ollama (lokal auf deinem PC)', model: 'gemma3:4b', link: 'https://ollama.com', url: 'http://127.0.0.1:11434/v1/chat/completions', nokey: true }
   };
 
   let ctrl = null;
@@ -131,12 +132,21 @@
       body: JSON.stringify({ model: model(p), stream: true, max_tokens: 700, temperature: 0.8, messages: [{ role: 'system', content: sys }, ...msgs.map((m) => ({ role: m.role, content: m.text }))] })
     });
     if (!res.ok) return fail(res, p);
-    let any = false;
+    let any = false, thinking = false, buf = '';
     await sse(res, (j) => {
       if (j.error) { const e = new Error(friendly(j.error.code || 0, j.error.message || '', p)); e.apiError = true; throw e; }
       const d = j.choices && j.choices[0] && j.choices[0].delta;
-      if (d && d.content) { any = true; onChunk(d.content); }
+      if (!d || !d.content) return;
+      buf += d.content;                                         // Denk-Abschnitte (<think>…</think>) lokaler Modelle nicht vorlesen
+      for (;;) {
+        if (thinking) { const e = buf.indexOf('</think>'); if (e < 0) { buf = buf.slice(-8); return; } buf = buf.slice(e + 8); thinking = false; continue; }
+        const b = buf.indexOf('<think>');
+        if (b < 0) { const keep = buf.lastIndexOf('<'); const out = keep >= 0 && buf.length - keep < 7 ? buf.slice(0, keep) : buf; buf = buf.slice(out.length); if (out) { any = true; onChunk(out); } return; }
+        if (b > 0) { any = true; onChunk(buf.slice(0, b)); }
+        buf = buf.slice(b + 7); thinking = true;
+      }
     });
+    if (buf && !thinking) { any = true; onChunk(buf); }
     if (!any) throw Object.assign(new Error(`${P.name} hat nichts geantwortet.`), { apiError: true });
   }
 
