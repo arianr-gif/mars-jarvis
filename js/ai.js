@@ -8,7 +8,7 @@
   const S = () => MJ.Memory.settings();
 
   const PROVIDERS = {
-    gemini: { name: 'Google Gemini', model: 'gemini-flash-latest', link: 'https://aistudio.google.com/apikey' },
+    gemini: { name: 'Google Gemini', model: 'gemini-3.5-flash-lite', link: 'https://aistudio.google.com/apikey' },
     claude: { name: 'Anthropic Claude', model: 'claude-haiku-5-5', link: 'https://console.anthropic.com/settings/keys' }
   };
 
@@ -19,7 +19,9 @@
   const getKey = (p) => (keys()[p || provider()] || '').trim();
   function setKey(p, k) { const o = keys(); k = String(k || '').trim(); if (k) o[p] = k; else delete o[p]; ls.set(KEYS, JSON.stringify(o)); }
   const provider = () => (PROVIDERS[S().aiProvider] ? S().aiProvider : 'gemini');
-  const model = () => (S().aiModel || '').trim() || PROVIDERS[provider()].model;
+  // Diese Modelle antworten im Streaming nicht zuverlässig (hängen) – dann lieber das schnelle Standardmodell
+  const HANGS = new Set(['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-2.5-flash']);
+  const model = () => { const m = (S().aiModel || '').trim(); return m && !(provider() === 'gemini' && HANGS.has(m)) ? m : PROVIDERS[provider()].model; };
   const configured = () => !!getKey() && S().aiOn !== false;
 
   function systemPrompt() {
@@ -122,7 +124,7 @@
     ctrl = new AbortController();
     const my = ctrl;
     let timedOut = false, got = false;
-    const timer = setTimeout(() => { if (!got) { timedOut = true; try { my.abort(); } catch (e) {} } }, 25000); // keine Antwort → nicht ewig laden
+    const timer = setTimeout(() => { if (!got) { timedOut = true; try { my.abort(); } catch (e) {} } }, 20000); // keine Antwort → nicht ewig laden
     const msgs = [...history.slice(-12), { role: 'user', text }];
     let full = '';
     try {

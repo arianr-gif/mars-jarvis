@@ -220,7 +220,7 @@
   /* ---------- Sprechwarteschlange: satzweise, flüssig, unterbrechbar ---------- */
   let Q = [], playing = false, waiters = [], gen = 0, curSrc = null, thinking = false, actx = null;
   let ttsFailUntil = 0, ttsWarned = false, lastBoundary = 0;
-  const GEMINI_TTS = 'gemini-2.5-flash-preview-tts';
+  const GEMINI_TTS = 'gemini-3.1-flash-tts-preview';
   const useGemini = () => S().voiceEngine === 'gemini' && !!(MJ.AI && MJ.AI.getKey('gemini')) && Date.now() > ttsFailUntil;
   const canSpeak = () => !!synth || (S().voiceEngine === 'gemini' && !!(MJ.AI && MJ.AI.getKey('gemini')));
 
@@ -233,24 +233,36 @@
   }
 
   async function geminiAudio(text) {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_TTS}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': MJ.AI.getKey('gemini') },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text }] }],
-        generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: persona() === 'stella' ? (S().stellaVoice || 'Sulafat') : (S().geminiVoice || 'Charon') } } } }
-      })
-    });
-    if (!res.ok) { const e = new Error('tts ' + res.status); e.status = res.status; throw e; }
-    const j = await res.json();
+    const ac = new AbortController();
+    const to = setTimeout(() => ac.abort(), 14000);
+    let j;
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_TTS}:generateContent`, {
+        method: 'POST', signal: ac.signal,
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': MJ.AI.getKey('gemini') },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text }] }],
+          generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: persona() === 'stella' ? (S().stellaVoice || 'Sulafat') : (S().geminiVoice || 'Charon') } } } }
+        })
+      });
+      if (!res.ok) { const e = new Error('tts ' + res.status); e.status = res.status; throw e; }
+      j = await res.json();
+    } finally { clearTimeout(to); }
     const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
     const p = parts.find((x) => x.inlineData && x.inlineData.data);
     if (!p) throw new Error('tts leer');
     const bin = atob(p.inlineData.data);
-    const n = bin.length >> 1;
     const c = ctx();
     if (!c) throw new Error('kein Audio');
-    const buf = c.createBuffer(1, n, 24000); // Gemini liefert 16-Bit-PCM, 24 kHz, mono
+    const mime = String(p.inlineData.mimeType || '').toLowerCase();
+    if (!/l16|pcm/.test(mime)) { // z. B. audio/wav → vom Browser dekodieren lassen
+      const u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      return await c.decodeAudioData(u8.buffer);
+    }
+    const rate = Number((/rate=(\d+)/.exec(mime) || [])[1]) || 24000; // 16-Bit-PCM, mono
+    const n = bin.length >> 1;
+    const buf = c.createBuffer(1, n, rate);
     const ch = buf.getChannelData(0);
     for (let i = 0; i < n; i++) { let v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (v & 0x8000) v -= 0x10000; ch[i] = v / 32768; }
     return buf;
