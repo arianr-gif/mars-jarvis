@@ -575,6 +575,22 @@
     toast('Dein Browser bietet das gerade nicht per Knopf an. Nimm das Menü „…“ → „Apps“ → „Diese Website als App installieren“.', { ms: 9000 });
   });
 
+  // Selbst-Update: Gibt es online eine neuere Version, lädt Jarvis sich neu (auch in der Desktop-App)
+  const myVer = ((document.querySelector('script[src*="js/app.js"]') || {}).src || '').replace(/.*[?&]v=(\d+).*/, '$1');
+  async function checkUpdate() {
+    try {
+      const t = await (await fetch('index.html?u=' + Date.now(), { cache: 'no-store' })).text();
+      const m = t.match(/js\/app\.js\?v=(\d+)/);
+      if (m && myVer && m[1] !== myVer && !Voice.isSpeaking()) {
+        if (Memory.info().dirty && Auth.valid()) { try { await Memory.saveMemory(); } catch (e) {} }
+        location.reload();
+      }
+    } catch (e) {}
+  }
+  setTimeout(checkUpdate, 4000);
+  setInterval(() => { if (document.hidden) checkUpdate(); }, 10 * 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+
   // Sicherheitsnetz: ausstehende Änderungen regelmäßig und beim Verlassen speichern
   setInterval(() => { if (Memory.info().dirty && Auth.valid()) Memory.saveMemory().catch(() => {}); }, 60000);
   document.addEventListener('visibilitychange', () => { if (document.hidden && Memory.info().dirty && Auth.valid()) Memory.saveMemory().catch(() => {}); });
