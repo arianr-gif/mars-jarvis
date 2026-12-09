@@ -29,7 +29,7 @@ try {
 $Shell = New-Object -ComObject WScript.Shell
 
 # Feste Liste erlaubter Aktionen - mehr kann Jarvis nicht ausloesen
-function Do-Action([string]$name) {
+function Do-Action([string]$name, $body) {
   switch ($name) {
     'screenshot' {
       Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -52,6 +52,29 @@ function Do-Action([string]$name) {
     'prev'        { $Shell.SendKeys([char]177); return @{ ok = $true } }
     'lock'        { Start-Process -FilePath 'rundll32.exe' -ArgumentList 'user32.dll,LockWorkStation'; return @{ ok = $true } }
     'desktop'     { (New-Object -ComObject Shell.Application).ToggleDesktop(); return @{ ok = $true } }
+    'music' {
+      $q = ([string]$body.query).Trim()
+      if ($q.Length -gt 120) { $q = $q.Substring(0, 120) }
+      if (-not $q) { return @{ ok = $false; error = 'query' } }
+      $enc = [uri]::EscapeDataString($q)
+      if ($body.service -eq 'youtube') { Start-Process ('https://www.youtube.com/results?search_query=' + $enc) }
+      else {
+        try { Start-Process ('spotify:search:' + $enc) } catch { Start-Process ('https://open.spotify.com/search/' + $enc) }
+      }
+      return @{ ok = $true }
+    }
+    'updates' {
+      $session = New-Object -ComObject Microsoft.Update.Session
+      $found = $session.CreateUpdateSearcher().Search("IsInstalled=0 and IsHidden=0 and Type='Software'")
+      $titles = @()
+      foreach ($u in $found.Updates) { $titles += [string]$u.Title }
+      return @{ ok = $true; count = [int]$found.Updates.Count; titles = @($titles | Select-Object -First 5) }
+    }
+    'headset' {
+      $eps = @(Get-PnpDevice -Class AudioEndpoint -Status OK -ErrorAction SilentlyContinue | ForEach-Object { [string]$_.FriendlyName })
+      $hs = @($eps | Where-Object { $_ -match 'headset|kopfh|headphone|hands-free|handsfree|buds|airpods|earbud' })
+      return @{ ok = $true; headsets = $hs; devices = @($eps | Select-Object -First 6) }
+    }
     default       { return @{ ok = $false; unknown = $true } }
   }
 }
@@ -61,6 +84,15 @@ function Norm([string]$s) { return ($s.ToLower() -replace '[^\p{L}\p{N}]', '') }
 function Get-Apps {
   $j = Get-Content $AppsFile -Raw -Encoding UTF8 | ConvertFrom-Json
   return @($j.apps)
+}
+
+function Find-App([string]$raw) {
+  $want = Norm $raw
+  foreach ($a in (Get-Apps)) {
+    $names = @($a.key, $a.label) + @($a.aliases)
+    foreach ($n in $names) { if ($n -and (Norm ([string]$n)) -eq $want) { return $a } }
+  }
+  return $null
 }
 
 function Send($ctx, [int]$code, $obj) {
@@ -117,7 +149,7 @@ while ($listener.IsListening) {
 
     $path = $req.Url.AbsolutePath.TrimEnd('/')
     if ($path -eq '/ping') {
-      Send $ctx 200 @{ ok = $true; name = 'Jarvis PC-Helfer'; version = 2 }
+      Send $ctx 200 @{ ok = $true; name = 'Jarvis PC-Helfer'; version = 3 }
     }
     elseif ($path -eq '/apps') {
       $list = @(Get-Apps | ForEach-Object { @{ key = $_.key; label = $_.label } })
@@ -126,22 +158,32 @@ while ($listener.IsListening) {
     elseif ($path -eq '/open' -and $req.HttpMethod -eq 'POST') {
       $reader = New-Object System.IO.StreamReader($req.InputStream, [System.Text.Encoding]::UTF8)
       $body = $reader.ReadToEnd() | ConvertFrom-Json
-      $want = Norm ([string]$body.name)
-      $hit = $null
-      foreach ($a in (Get-Apps)) {
-        $names = @($a.key, $a.label) + @($a.aliases)
-        foreach ($n in $names) { if ($n -and (Norm ([string]$n)) -eq $want) { $hit = $a; break } }
-        if ($hit) { break }
-      }
+      $hit = Find-App ([string]$body.name)
       if (-not $hit) { Send $ctx 200 @{ ok = $false; unknown = $true }; continue }
       if ($hit.args) { Start-Process -FilePath $hit.open -ArgumentList $hit.args } else { Start-Process -FilePath $hit.open }
       Write-Host ("  {0}  geoeffnet: {1}" -f (Get-Date -Format 'HH:mm:ss'), $hit.label)
       Send $ctx 200 @{ ok = $true; label = $hit.label }
     }
+    elseif ($path -eq '/close' -and $req.HttpMethod -eq 'POST') {
+      $reader = New-Object System.IO.StreamReader($req.InputStream, [System.Text.Encoding]::UTF8)
+      $body = $reader.ReadToEnd() | ConvertFrom-Json
+      $hit = Find-App ([string]$body.name)
+      if (-not $hit) { Send $ctx 200 @{ ok = $false; unknown = $true }; continue }
+      $pn = @($hit.process) | Where-Object { $_ }
+      if (-not $pn) { Send $ctx 200 @{ ok = $false; noprocess = $true; label = $hit.label }; continue }
+      $procs = @()
+      foreach ($n in $pn) { $procs += @(Get-Process -Name ([string]$n) -ErrorAction SilentlyContinue) }
+      if ($procs.Count -eq 0) { Send $ctx 200 @{ ok = $false; notrunning = $true; label = $hit.label }; continue }
+      foreach ($p in $procs) { try { [void]$p.CloseMainWindow() } catch {} }
+      Start-Sleep -Seconds 3
+      foreach ($p in $procs) { try { $p.Refresh(); if (-not $p.HasExited) { $p.Kill() } } catch {} }
+      Write-Host ("  {0}  geschlossen: {1}" -f (Get-Date -Format 'HH:mm:ss'), $hit.label)
+      Send $ctx 200 @{ ok = $true; label = $hit.label }
+    }
     elseif ($path -eq '/do' -and $req.HttpMethod -eq 'POST') {
       $reader = New-Object System.IO.StreamReader($req.InputStream, [System.Text.Encoding]::UTF8)
       $body = $reader.ReadToEnd() | ConvertFrom-Json
-      $res = Do-Action ([string]$body.action)
+      $res = Do-Action ([string]$body.action) $body
       Write-Host ("  {0}  Aktion: {1}" -f (Get-Date -Format 'HH:mm:ss'), $body.action)
       Send $ctx 200 $res
     }

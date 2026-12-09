@@ -16,6 +16,18 @@ Aktionen (feste Liste im Helfer)
   "Pause", "naechster Titel", "vorheriger Titel", "sperre den PC", "zeig den Desktop".
 - Mehr kann Jarvis nicht ausloesen. (Fenster schliessen gibt es bewusst nicht: Es wuerde Jarvis selbst schliessen.)
 
+Version 3: Musik, Schliessen, Updates, Headset
+- "Spiel <Titel> auf Spotify" / "... auf YouTube": oeffnet die Suche. Dort einmal auf Play tippen
+  (automatisches Abspielen erlauben Spotify und YouTube ohne eigene Anmeldung nicht).
+- "Schliesse Roblox": beendet Programme, bei denen in apps.json "process" (Name des Prozesses im Task-Manager,
+  ohne .exe) eingetragen ist. Erst wird freundlich geschlossen, nach 3 Sekunden hart beendet. Ungespeichertes geht verloren.
+- Launcher und Spiele: eigenen Eintrag in apps.json anlegen, z. B.
+  { "key": "counterstrike", "label": "Counter-Strike", "aliases": ["cs"], "open": "steam://rungameid/730", "process": "cs2" }
+  Epic: "com.epicgames.launcher://apps/<AppName>?action=launch&silent=true"
+  Dann: "Jarvis, oeffne Counter-Strike" - der Launcher startet das Spiel.
+- "Gibt es Updates?": sucht nach Windows-Updates (dauert bis zu einer Minute). "Oeffne Updates" zeigt die Windows-Update-Seite.
+- "Ist mein Headset verbunden?": prueft die aktiven Audiogeraete.
+
 Update von einer aelteren Version
 - Nur JarvisHelfer.ps1 ueber die alte Datei kopieren (apps.json und token.txt bleiben), dann START.bat neu starten.
 

@@ -174,7 +174,8 @@
     [rx('^(?:lösch(?:e)?|entfern(?:e)?)(?: die)? aufgabe$W\\s+(.+)$'), (m) => deleteTask(m[1])],
     [rx('^(?:delete|remove)(?: the)? (?:task|to-?do) (.+)$'), (m) => deleteTask(m[1])],
     [rx('^(?:markiere)(?: die)?(?: aufgabe)? (.+?) als erledigt$'), (m) => completeTask(m[1])],
-    [rx('^(?:erledige|schließe|hake)(?: die)?(?: aufgabe)? (.+?)(?: ab)?$'), (m) => completeTask(m[1])],
+    [rx('^(?:erledige|hake)(?: die)?(?: aufgabe)? (.+?)(?: ab)?$'), (m) => completeTask(m[1])],
+    [rx('^schließe(?: die)? aufgabe (.+?)(?: ab)?$'), (m) => completeTask(m[1])],
     [rx('^(?:die )?(?:aufgabe )?(.+?) ist (?:erledigt|fertig)$'), (m) => completeTask(m[1])],
     [rx('^(?:ich )?hab(?:e)? (.+?) erledigt$'), (m) => completeTask(m[1])],
     [rx('^(?:complete|finish|check off|tick off|mark|done)(?: the)?(?: task)? (.+?)(?: as (?:done|completed?))?$'), (m) => completeTask(m[1])],
@@ -216,6 +217,18 @@
     [rx('^(?:vorheriger|vorheriges|vorherigen|letzter|letztes)(?: (?:song|lied|titel|track))$'), () => ({ action: 'pc', pc: 'prev', reply: '' })],
     [rx('^(?:sperr(?:e)?|lock)(?: (?:den |the )?(?:pc|computer|bildschirm|rechner|screen))?$'), () => ({ action: 'pc', pc: 'lock', reply: '' })],
     [rx('^(?:zeig(?:e)?(?: mir)? (?:den )?desktop|show (?:the )?desktop)$'), () => ({ action: 'pc', pc: 'desktop', reply: '' })],
+
+    // Musik suchen/abspielen (Spotify, YouTube), Updates, Headset
+    [rx('^(?:spiel(?:e)?|play|such(?:e)?|search)(?: (?:mir|bitte|doch))* (.+?) (?:auf|in|bei|on|at) (spotify|youtube|you tube)$'), (m) => ({ action: 'pc', pc: 'music', args: { service: /you/i.test(m[2]) ? 'youtube' : 'spotify', query: clean(m[1]).replace(/^(?:die |das |den |den song |das lied |musik von |musik )/i, '') || clean(m[1]) }, reply: '' })],
+    [rx('^(?:prüf(?:e)?|pruef(?:e)?|schau|guck|check|such)\\w*(?: mal)?(?: nach)?(?: ob)?(?: es)?(?: neue| meine)? updates?(?: da (?:sind)?| gibt| verfügbar)?$'), () => ({ action: 'pc', pc: 'updates', reply: '' })],
+    [rx('^(?:gibt es|sind)(?: neue| meine)? updates?(?: da| verfügbar)?$'), () => ({ action: 'pc', pc: 'updates', reply: '' })],
+    [rx('^(?:check|are there)(?: for)?(?: new)? updates?$'), () => ({ action: 'pc', pc: 'updates', reply: '' })],
+    [rx('^(?:ist|sind)(?: mein| meine)? (?:headset|kopfhörer|kopfhoerer|bluetooth[- ]?kopfhörer)(?: verbunden| da| angeschlossen)?(?: ist| sind)?$'), () => ({ action: 'pc', pc: 'headset', reply: '' })],
+    [rx('^(?:prüf(?:e)?|pruef(?:e)?|schau|guck|check)\\w*(?: mal)?(?: ob)?(?: mein| meine)? (?:headset|kopfhörer)(?: verbunden| da| angeschlossen)?(?: ist| sind)?$'), () => ({ action: 'pc', pc: 'headset', reply: '' })],
+    [rx('^(?:is my|check my) headset(?: connected)?$'), () => ({ action: 'pc', pc: 'headset', reply: '' })],
+
+    // Programm oder Spiel schließen (nur Einträge mit „process“ in der Liste des PC-Helfers)
+    [rx('^(?:schließe|schliesse|schließ|beende|close|quit|kill)(?: (?:das|die|den|mir|the|spiel|programm|app))* (.+)$'), (m) => ({ action: 'close', target: clean(m[1]), reply: '' })],
 
     // Programme, Spiele und Webseiten öffnen (über den PC-Helfer oder als Webseite)
     [rx('^(?:öffne|oeffne|starte|start|spiele?|open|launch|play)(?: (?:mir|das|die|den|the|spiel))* (.+?)(?: (?:spielen|starten|öffnen|auf))?$'), (m) => ({ action: 'open', target: clean(m[1]), reply: '' })]

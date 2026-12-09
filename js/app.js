@@ -41,6 +41,7 @@
     const r = Commands.run(text);
     if (r.action === 'open') return openFlow(text, source, r);
     if (r.action === 'pc') return pcFlow(text, source, r);
+    if (r.action === 'close') return closeFlow(text, source, r);
     if (r.action === 'shortcut') return shortcutFlow(text, source, r);
     if (r.unknown && AI.configured()) return askAI(text, source, r.lang);
     if (r.unknown && !aiHinted) { aiHinted = true; r.reply += r.lang === 'en' ? ' Connect an AI in settings and I will answer anything.' : ' Verbinde unter Einstellungen eine KI, dann antworte ich auf alles.'; }
@@ -92,22 +93,60 @@
     play_pause: ['Okay.', 'Okay.'], next: ['Nächster Titel.', 'Next track.'], prev: ['Vorheriger Titel.', 'Previous track.'],
     lock: ['Bildschirm wird gesperrt.', 'Locking the screen.'], desktop: ['Desktop.', 'Desktop.']
   };
+  function pcReply(act, res, r) {
+    const en = r.lang === 'en';
+    if (act === 'music') { const sv = r.args.service === 'youtube' ? 'YouTube' : 'Spotify'; return en ? `Searching ${r.args.query} on ${sv}. Tap play there.` : `Ich suche ${r.args.query} auf ${sv}. Tipp dort auf Play.`; }
+    if (act === 'updates') {
+      const n = res.count || 0;
+      if (!n) return en ? 'No new updates found.' : 'Keine neuen Updates gefunden. Windows ist auf dem neuesten Stand.';
+      const t = (res.titles || []).slice(0, 3).map((x) => String(x).replace(/\s*\(KB\d+\)/g, '')).join('; ');
+      return en ? `${n} updates available: ${t}.` : `Es ${n === 1 ? 'ist ein Update' : 'sind ' + n + ' Updates'} verfügbar: ${t}. Sag „öffne Updates“, um sie zu installieren.`;
+    }
+    if (act === 'headset') {
+      const hs = res.headsets || [];
+      if (hs.length) return en ? `Your headset is connected: ${hs[0]}.` : `Ja, dein Headset ist verbunden: ${hs[0]}.`;
+      const d = (res.devices || []).slice(0, 3).join(', ');
+      return en ? `I cannot find a headset. Active audio devices: ${d || 'none'}.` : `Ich finde kein Headset. Aktive Audiogeräte: ${d || 'keine'}.`;
+    }
+    return PC_REPLY[act][en ? 1 : 0];
+  }
   async function pcFlow(text, source, r) {
-    const en = r.lang === 'en', act = r.pc;
+    const act = r.pc;
     let err = '';
     if (Helper.configured()) {
       try {
-        const res = await Helper.doAction(act);
-        if (res && res.ok) return say(text, source, PC_REPLY[act][en ? 1 : 0], r.lang);
+        const res = await Helper.doAction(act, r.args, act === 'updates' ? 60000 : undefined);
+        if (res && res.ok) return say(text, source, pcReply(act, res, r), r.lang);
         err = res && res.unknown ? 'Dieser PC-Helfer ist veraltet. Lade ihn in den Einstellungen neu herunter und starte ihn neu.' : 'Das hat nicht geklappt.';
       } catch (e) { err = e.message; }
     }
-    if (Helper.isIOS) { // Handy: über Kurzbefehl, z. B. „Jarvis Screenshot“
-      const nm = 'Jarvis ' + ({ screenshot: 'Screenshot', volume_up: 'Lauter', volume_down: 'Leiser', mute: 'Stumm', play_pause: 'Pause', next: 'Weiter', prev: 'Zurück', lock: 'Sperren', desktop: 'Home' }[act]);
+    if (act === 'music') { // ohne PC-Helfer (oder am Handy): Suche als Webseite bzw. Spotify-App öffnen
+      const q = encodeURIComponent(r.args.query), yt = r.args.service === 'youtube';
+      const url = Helper.isIOS && !yt ? `spotify:search:${q}` : yt ? `https://www.youtube.com/results?search_query=${q}` : `https://open.spotify.com/search/${q}`;
+      const label = `${r.args.query} auf ${yt ? 'YouTube' : 'Spotify'}`;
+      const opened = Helper.isIOS ? null : window.open(url, '_blank', 'noopener');
+      if (!opened) toast(label, { type: 'ok', ms: 12000, action: { label: 'Öffnen', fn: () => { if (Helper.isIOS) location.href = url; else window.open(url, '_blank', 'noopener'); } } });
+      return say(text, source, `Ich suche ${r.args.query} auf ${yt ? 'YouTube' : 'Spotify'}. Tipp dort auf Play.`, r.lang);
+    }
+    if (Helper.isIOS && PC_SHORTCUT[act]) { // Handy: über Kurzbefehl, z. B. „Jarvis Screenshot“
+      const nm = 'Jarvis ' + PC_SHORTCUT[act];
       offerShortcut(nm, `Kurzbefehl „${nm}“`);
       return say(text, source, `Tippe auf Starten, dann läuft der Kurzbefehl ${nm}. Den legst du einmal in der Kurzbefehle-App an.`, r.lang);
     }
     say(text, source, err || 'Dafür brauche ich den PC-Helfer. Verbinde ihn in den Einstellungen.', r.lang, true);
+  }
+  const PC_SHORTCUT = { screenshot: 'Screenshot', volume_up: 'Lauter', volume_down: 'Leiser', mute: 'Stumm', play_pause: 'Pause', next: 'Weiter', prev: 'Zurück', lock: 'Sperren', desktop: 'Home' };
+  async function closeFlow(text, source, r) {
+    const name = r.target;
+    if (!Helper.configured()) return say(text, source, 'Zum Schließen brauche ich den PC-Helfer. Verbinde ihn in den Einstellungen.', r.lang, true);
+    try {
+      const res = await Helper.close(name);
+      if (res.ok) return say(text, source, `Ich habe ${res.label} geschlossen.`, r.lang);
+      if (res.notrunning) return say(text, source, `${res.label} läuft gerade nicht.`, r.lang);
+      if (res.noprocess) return say(text, source, `Für ${res.label} ist in der Liste noch kein Prozessname eingetragen. Trag in apps.json bei diesem Eintrag "process" ein.`, r.lang, true);
+      if (res.unknown) return AI.configured() ? askAI(text, source, r.lang) : say(text, source, 'Das kenne ich nicht. Trag es in der Liste apps.json des PC-Helfers ein.', r.lang, true);
+      say(text, source, 'Das hat nicht geklappt.', r.lang, true);
+    } catch (e) { say(text, source, e.message, r.lang, true); }
   }
 
   /* ---------- Programme / Seiten öffnen (PC-Helfer, sonst Webseite) ---------- */

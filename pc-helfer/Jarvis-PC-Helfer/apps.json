@@ -1,14 +1,124 @@
 {
   "apps": [
-    { "key": "roblox", "label": "Roblox", "aliases": ["roblox spielen", "robux"], "open": "https://www.roblox.com/home" },
-    { "key": "youtube", "label": "YouTube", "aliases": ["you tube"], "open": "https://www.youtube.com" },
-    { "key": "google", "label": "Google", "aliases": ["suche"], "open": "https://www.google.com" },
-    { "key": "discord", "label": "Discord", "aliases": [], "open": "https://discord.com/app" },
-    { "key": "spotify", "label": "Spotify", "aliases": ["musik"], "open": "https://open.spotify.com" },
-    { "key": "netflix", "label": "Netflix", "aliases": [], "open": "https://www.netflix.com" },
-    { "key": "twitch", "label": "Twitch", "aliases": [], "open": "https://www.twitch.tv" },
-    { "key": "notepad", "label": "Editor", "aliases": ["editor", "notepad", "notizblock"], "open": "notepad.exe" },
-    { "key": "rechner", "label": "Rechner", "aliases": ["taschenrechner", "calculator", "calc"], "open": "calc.exe" },
-    { "key": "explorer", "label": "Datei-Explorer", "aliases": ["dateien", "explorer", "dateiexplorer"], "open": "explorer.exe" }
+    {
+      "key": "roblox",
+      "label": "Roblox",
+      "aliases": [
+        "roblox spielen",
+        "robux"
+      ],
+      "open": "https://www.roblox.com/home",
+      "process": "RobloxPlayerBeta"
+    },
+    {
+      "key": "youtube",
+      "label": "YouTube",
+      "aliases": [
+        "you tube"
+      ],
+      "open": "https://www.youtube.com"
+    },
+    {
+      "key": "google",
+      "label": "Google",
+      "aliases": [
+        "suche"
+      ],
+      "open": "https://www.google.com"
+    },
+    {
+      "key": "discord",
+      "label": "Discord",
+      "aliases": [],
+      "open": "https://discord.com/app",
+      "process": "Discord"
+    },
+    {
+      "key": "spotify",
+      "label": "Spotify",
+      "aliases": [
+        "musik"
+      ],
+      "open": "https://open.spotify.com",
+      "process": "Spotify"
+    },
+    {
+      "key": "netflix",
+      "label": "Netflix",
+      "aliases": [],
+      "open": "https://www.netflix.com"
+    },
+    {
+      "key": "twitch",
+      "label": "Twitch",
+      "aliases": [],
+      "open": "https://www.twitch.tv"
+    },
+    {
+      "key": "notepad",
+      "label": "Editor",
+      "aliases": [
+        "editor",
+        "notepad",
+        "notizblock"
+      ],
+      "open": "notepad.exe",
+      "process": "notepad"
+    },
+    {
+      "key": "rechner",
+      "label": "Rechner",
+      "aliases": [
+        "taschenrechner",
+        "calculator",
+        "calc"
+      ],
+      "open": "calc.exe",
+      "process": [
+        "CalculatorApp",
+        "Calculator",
+        "calc"
+      ]
+    },
+    {
+      "key": "explorer",
+      "label": "Datei-Explorer",
+      "aliases": [
+        "dateien",
+        "explorer",
+        "dateiexplorer"
+      ],
+      "open": "explorer.exe"
+    },
+    {
+      "key": "steam",
+      "label": "Steam",
+      "aliases": [
+        "dampf"
+      ],
+      "open": "steam://open/main",
+      "process": "steam"
+    },
+    {
+      "key": "epic",
+      "label": "Epic Games",
+      "aliases": [
+        "epic games",
+        "epic launcher",
+        "epicgames"
+      ],
+      "open": "com.epicgames.launcher://",
+      "process": "EpicGamesLauncher"
+    },
+    {
+      "key": "windowsupdate",
+      "label": "Windows Update",
+      "aliases": [
+        "updates",
+        "windows update",
+        "update"
+      ],
+      "open": "ms-settings:windowsupdate"
+    }
   ]
 }

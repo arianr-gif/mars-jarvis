@@ -12,9 +12,9 @@
 
   function setToken(t) { const c = cfg(); c.token = String(t || '').trim(); ls.set(KEY, JSON.stringify(c)); }
 
-  async function call(path, body) {
+  async function call(path, body, ms) {
     const ac = new AbortController();
-    const to = setTimeout(() => ac.abort(), 5000);
+    const to = setTimeout(() => ac.abort(), ms || 5000);
     try {
       const r = await fetch(base() + path, {
         method: body ? 'POST' : 'GET', signal: ac.signal,
@@ -52,7 +52,8 @@
     ping: () => call('/ping'),
     apps: () => call('/apps'),
     open: (name) => call('/open', { name }),
-    doAction: (action) => call('/do', { action }),
+    doAction: (action, args, ms) => call('/do', { action, ...(args || {}) }, ms),
+    close: (name) => call('/close', { name }),
     isIOS: /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
     shortcutUrl: (name) => 'shortcuts://run-shortcut?name=' + encodeURIComponent(name)
   };
