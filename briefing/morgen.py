@@ -161,11 +161,8 @@ def free_day(day):
 def school_today():
     now = dt.datetime.now(TZ)
     plan = SCHULE.get(now.weekday())
-    if not plan:
-        return None
-    free = free_day(now.date())
-    if free:
-        return f"🎒 Heute keine Schule für deinen Sohn – {free}."
+    if not plan or free_day(now.date()):
+        return "🎒 Heute keine Schule."
     blocks = " und ".join(f"{a}–{b}" for a, b in plan)
     return f"🎒 Schule deines Sohnes heute: {blocks} Uhr."
 
