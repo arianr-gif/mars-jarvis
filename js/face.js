@@ -43,19 +43,19 @@
   const jawAt = (x, y) => Math.min(1, Math.max(0, (MY - 0.02 - y) / 0.09)) * Math.max(0, 1 - (Math.abs(x) / 0.44) ** 2);
   let G = null, mode = 'dots';
   const HB = 1.0, HC = 0.86; let HA = 0.74;                       // Halbachsen: Breite, Höhe, Tiefe
-  const VAR = { jarvis: { jaw: 0.27, tri: false, eye: 1, ha: 0.8, nose: 1.15, brow: 1.6, lip: 0.85, square: true }, stella: { jaw: 0.44, tri: true, eye: 1.18, ha: 0.71, nose: 0.8, brow: 0.8, lip: 1.25 } };
+  const VAR = { jarvis: { jaw: 0.27, tri: false, eye: 0.9, ha: 0.76, nose: 1.1, brow: 1.7, lip: 0.85, square: true }, stella: { jaw: 0.44, tri: true, eye: 1.18, ha: 0.71, nose: 0.8, brow: 0.8, lip: 1.25 } };
   let V = VAR.jarvis;
   const narrow = (y) => {
     if (V.square) {                                            // männlich: breiter, kantiger Unterkiefer, breites Kinn
       if (y > 0.55) return 1 - 0.04 * (y - 0.55) / 0.45;
-      if (y > -0.18) return 1;
-      if (y > -0.6) return 1 - 0.1 * ((-y - 0.18) / 0.42) ** 2;
-      return 0.9 - 0.36 * Math.min(1, (-y - 0.6) / 0.38) ** 1.15;
+      if (y > -0.38) return 1;
+      if (y > -0.52) return 1 - 0.06 * (-y - 0.38) / 0.14;           // Kieferwinkel
+      return 0.94 - 0.46 * Math.min(1, (-y - 0.52) / 0.44);          // gerade, scharfe Linie zum Kinn
     }
     return y < -0.1 ? 1 - V.jaw * Math.pow(Math.min(1, (-y - 0.1) / 0.9), 1.45) : 1 - 0.06 * Math.max(0, y - 0.55) / 0.45;
   };
   function bumps(x, y) {                                       // Gesichtsrelief (nur vorne)
-    return V.nose * (holoDeep > 1 ? 0.62 : 1) * (0.24 * g2(x, y, 0, -0.1, holoDeep > 1 ? 0.085 : 0.06, 0.16) + 0.1 * g2(x, y, 0, -0.26, holoDeep > 1 ? 0.1 : 0.075, 0.055))          // Nasenrücken, Spitze
+    return V.nose * (holoDeep > 1 ? 0.62 : 1) * (0.24 * g2(x, y, 0, -0.1, holoDeep > 1 ? (V.square ? 0.068 : 0.085) : 0.06, 0.16) + 0.1 * g2(x, y, 0, -0.26, holoDeep > 1 ? 0.1 : 0.075, 0.055))          // Nasenrücken, Spitze
       + 0.035 * (g2(x, y, -0.07, -0.3, 0.035, 0.03) + g2(x, y, 0.07, -0.3, 0.035, 0.03))           // Nasenflügel
       - 0.1 * (g2(x, y, -0.29, 0.13, 0.11, 0.075) + g2(x, y, 0.29, 0.13, 0.11, 0.075))             // Augenhöhlen
       + 0.035 * (g2(x, y, -0.29, 0.13, 0.07, 0.04) + g2(x, y, 0.29, 0.13, 0.07, 0.04))             // Augäpfel
@@ -64,9 +64,10 @@
       - 0.03 * (g2(x, y, -0.36, -0.36, 0.1, 0.12) + g2(x, y, 0.36, -0.36, 0.1, 0.12))              // Wangen leicht eingefallen
       + V.lip * (0.05 * g2(x, y, 0, -0.44, 0.15, 0.035) + 0.045 * g2(x, y, 0, -0.56, 0.14, 0.035))           // Ober-/Unterlippe
       + 0.03 * g2(x, y, 0, -0.37, 0.03, 0.04)                                                       // Philtrum
-      + (V.square ? 0.075 * g2(x, y, 0, -0.84, 0.24, 0.07) + 0.05 * (g2(x, y, -0.5, -0.66, 0.08, 0.08) + g2(x, y, 0.5, -0.66, 0.08, 0.08))   // breites Kinn, Kieferwinkel
-                  + 0.03 * (g2(x, y, -0.42, -0.06, 0.09, 0.07) + g2(x, y, 0.42, -0.06, 0.09, 0.07))                                                // markante Wangenknochen
-                  - 0.035 * (g2(x, y, -0.4, -0.4, 0.09, 0.12) + g2(x, y, 0.4, -0.4, 0.09, 0.12))                                                 // Wangen darunter hohl
+      + (V.square ? 0.06 * g2(x, y, 0, -0.86, 0.13, 0.06) + 0.06 * (g2(x, y, -0.52, -0.52, 0.07, 0.07) + g2(x, y, 0.52, -0.52, 0.07, 0.07))  // markantes Kinn, Kieferwinkel
+                  + 0.05 * (g2(x, y, -0.44, -0.02, 0.08, 0.06) + g2(x, y, 0.44, -0.02, 0.08, 0.06))                                                // hohe Wangenknochen
+                  - 0.06 * (g2(x, y, -0.38, -0.36, 0.08, 0.13) + g2(x, y, 0.38, -0.36, 0.08, 0.13))                                              // hohle Wangen
+                  - 0.035 * (g2(x, y, -0.29, 0.14, 0.1, 0.06) + g2(x, y, 0.29, 0.14, 0.1, 0.06))                                                 // tiefliegende Augen
         : 0.05 * g2(x, y, 0, -0.82, 0.16, 0.07));                                                  // Kinn
   }
   const wOf = (sphi) => (V.square && sphi < 0 ? Math.pow(1 - Math.pow(Math.abs(sphi), 3), 1 / 3) : Math.pow(Math.max(0, 1 - sphi * sphi), 0.41));
@@ -76,6 +77,11 @@
     const front = Math.max(0, Math.cos(lam));
     if (z < 0) z *= 1.18 - 0.3 * Math.max(0, -y) + 0.06 * Math.max(0, y); // Hinterkopf ausladender, unten zum Nacken schmaler
     z += bumps(x, y) * 1.25 * holoDeep * front * front;
+    if (V.square) {                                             // volles Haar oben, vorne über der Stirn
+      const hairLine = 0.5 + 0.12 * Math.abs(Math.sin(lam)) - 0.15 * Math.max(0, -Math.cos(lam));
+      const hv = Math.max(0, Math.min(1, (y - hairLine) / 0.25));
+      if (hv > 0) { const wav = 0.035 * Math.sin(lam * 7 + y * 9) * Math.cos(lam * 3 - y * 5); const sc = 1 + hv * (0.11 + wav); x *= sc; z *= sc; }
+    }
     if (z < 0 && y < -0.15) x *= 1 - 0.32 * Math.min(1, (-y - 0.15) / 0.75) * Math.min(1, -z / 0.5); // Nacken schmaler
     const side = Math.abs(Math.sin(lam)), sgn = Math.sign(Math.sin(lam)) || 1;   // Ohren
     const ear = g2(y, z, 0.06, -0.08, 0.11, 0.055) * side ** 8;
@@ -231,7 +237,7 @@
     ctx.globalCompositeOperation = 'lighter';
     const speaking = st === 'speaking', alert = st === 'awake' || st === 'ptt';
     if (mode === 'holo') {
-      const sway = reduced ? 0 : Math.sin(now * 0.00045) * 0.14, yaw = sway + look.x * 0.25, pitch = -0.02 + look.y * 0.15;
+      const sway = reduced ? 0 : Math.sin(now * 0.00045) * 0.12, yaw = (V.square ? -0.22 : 0) + sway + look.x * 0.25, pitch = -0.02 + look.y * 0.15;
       drawHolo(v, now, { cyw: Math.cos(yaw), syw: Math.sin(yaw), cp: Math.cos(pitch), sp: Math.sin(pitch), F: 3.2, speaking, alert });
       return;
     }
@@ -389,7 +395,7 @@
         p.j = p.z > 0 ? jawAt(p.x, p.y) : 0;
         let hole = false;
         for (const [ex, ey] of EYES) if (((p.x - ex) / (ERX * 0.95)) ** 2 + ((p.y - ey) / (ERY * 1.1)) ** 2 < 1) hole = true;
-        p.eye = hole && p.z > 0;
+        p.eye = hole && p.z > 0; p.hair = V.square && p.y > 0.5 + 0.12 * Math.abs(Math.sin(lam)) - 0.15 * Math.max(0, -Math.cos(lam)) + 0.04;
         row.push(p);
       }
       rows.push(row);
@@ -433,7 +439,7 @@
       const y = p.y - (p.j ? openS * 0.1 * p.j : 0);
       const x1 = p.x * cyw + p.z * syw, z1 = -p.x * syw + p.z * cyw;
       const y1 = y * cp - z1 * sp, z2 = y * sp + z1 * cp, k = FF / (FF - z2);
-      return { X: x1, Y: y1, Z: z2, sx: cx + x1 * RR * k, sy: cy + bob - y1 * RR * k, eye: p.eye, y };
+      return { X: x1, Y: y1, Z: z2, sx: cx + x1 * RR * k, sy: cy + bob - y1 * RR * k, eye: p.eye, hair: p.hair, y };
     }));
     const L = [-0.22, 0.38, 0.9], ll = Math.hypot(...L); L[0] /= ll; L[1] /= ll; L[2] /= ll;
     const list = [];
@@ -443,13 +449,14 @@
       let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
       if (nz < 0) { nx = -nx; ny = -ny; nz = -nz; }
       const area = (B.sx - A.sx) * (C.sy - A.sy) - (C.sx - A.sx) * (B.sy - A.sy);
-      list.push({ A, B, C, z: (A.Z + B.Z + C.Z) / 3, sh: Math.max(0, nx * L[0] + ny * L[1] + nz * L[2]), eye: A.eye && B.eye && C.eye, ym: (A.y + B.y + C.y) / 3, back: area > 0 });
+      list.push({ A, B, C, z: (A.Z + B.Z + C.Z) / 3, sh: Math.max(0, nx * L[0] + ny * L[1] + nz * L[2]), eye: A.eye && B.eye && C.eye, hair: A.hair && B.hair && C.hair, ym: (A.y + B.y + C.y) / 3, back: area > 0 });
     }
     list.sort((a, b) => a.z - b.z);
     for (const t of list) {
       if (t.back && t.z < 0) continue;
       const fadeB = Math.min(1, Math.max(0, (t.ym + 0.98) / 0.3));            // unten auflösen
       let l = 6 + 80 * t.sh ** 2.8, a = 0.92 * fadeB;
+      if (t.hair) l = 4 + 46 * t.sh ** 3;
       oc.fillStyle = `hsla(${208 - 8 * t.sh},${88 - 30 * t.sh ** 3}%,${l}%,${a})`;
       oc.strokeStyle = oc.fillStyle; oc.lineWidth = 0.6;
       oc.beginPath(); oc.moveTo(t.A.sx, t.A.sy); oc.lineTo(t.B.sx, t.B.sy); oc.lineTo(t.C.sx, t.C.sy); oc.closePath(); oc.fill(); oc.stroke();
