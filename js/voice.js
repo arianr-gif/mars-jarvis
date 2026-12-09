@@ -221,8 +221,9 @@
   let Q = [], playing = false, waiters = [], gen = 0, curSrc = null, thinking = false, actx = null;
   let ttsFailUntil = 0, ttsWarned = false, lastBoundary = 0;
   const GEMINI_TTS = 'gemini-3.1-flash-tts-preview';
-  const useGemini = () => S().voiceEngine === 'gemini' && !!(MJ.AI && MJ.AI.getKey('gemini')) && Date.now() > ttsFailUntil;
-  const canSpeak = () => !!synth || (S().voiceEngine === 'gemini' && !!(MJ.AI && MJ.AI.getKey('gemini')));
+  const wantsGemini = () => S().engine !== 'device' && !!(MJ.AI && MJ.AI.getKey('gemini')); // „auto“ = Gemini-Stimme, sobald ein Schlüssel da ist
+  const useGemini = () => wantsGemini() && Date.now() > ttsFailUntil;
+  const canSpeak = () => !!synth || wantsGemini();
 
   function ctx() { if (!actx) { const A = window.AudioContext || window.webkitAudioContext; if (A) { try { actx = new A(); } catch (e) {} } } return actx; }
 

@@ -323,9 +323,9 @@
     $('#aiKey').value = '';
     $('#aiKey').placeholder = AI.getKey(p) ? '✓ Schlüssel gespeichert (zum Ändern neu einfügen)' : 'Schlüssel hier einfügen';
     const a = $('#aiGet'); a.href = AI.PROVIDERS[p].link; a.textContent = AI.PROVIDERS[p].link.replace('https://', '');
-    $('#setEngine').value = s.voiceEngine === 'gemini' ? 'gemini' : 'device';
+    $('#setEngine').value = ['device', 'gemini'].includes(s.engine) ? s.engine : 'auto';
     $('#setGVoice').value = s.geminiVoice || 'Charon';
-    const st = s.persona === 'stella', gem = s.voiceEngine === 'gemini';
+    const st = s.persona === 'stella', gem = s.engine !== 'device' && !!AI.getKey('gemini');
     $('#setPersona').value = st ? 'stella' : 'jarvis';
     $('#setSVoice').value = s.stellaVoice || 'Sulafat';
     $('#gvWrap').hidden = !(gem && !st);
@@ -352,7 +352,7 @@
     b.disabled = false; b.textContent = 'Verbindung testen';
   });
   $('#setEngine').addEventListener('change', (e) => {
-    setS({ voiceEngine: e.target.value }); fillAI();
+    setS({ engine: e.target.value }); fillAI();
     if (e.target.value === 'gemini' && !AI.getKey('gemini')) toast('Für die Gemini-Stimme brauchst du einen Gemini-Schlüssel: Anbieter „Google Gemini“ wählen und Schlüssel einfügen.', { ms: 8000 });
   });
   $('#setSVoice').addEventListener('change', (e) => setS({ stellaVoice: e.target.value }));

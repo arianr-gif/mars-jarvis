@@ -10,7 +10,7 @@
   const CACHE = 'mj.cache.v1';
   const COLLECTIONS = ['notes', 'tasks', 'research', 'conversations'];
 
-  const defaultSettings = () => ({ wakeWord: 'jarvis', lang: 'de-DE', voiceURI: '', rate: 1, pitch: 0.9, speak: true, autoListen: false, muted: false, avatar: 'face', aiOn: true, aiProvider: 'gemini', aiModel: '', voiceEngine: 'device', geminiVoice: 'Charon', persona: 'jarvis', stellaVoice: 'Sulafat' });
+  const defaultSettings = () => ({ wakeWord: 'jarvis', lang: 'de-DE', voiceURI: '', rate: 1, pitch: 0.9, speak: true, autoListen: false, muted: false, avatar: 'face', aiOn: true, aiProvider: 'gemini', aiModel: '', engine: 'auto', geminiVoice: 'Charon', persona: 'jarvis', stellaVoice: 'Sulafat' });
   const blank = () => ({ version: 1, updatedAt: 0, notes: [], tasks: [], research: [], settings: defaultSettings(), conversations: [] });
 
   let data = blank(), dirty = false, fileId = null, lastSync = 0, timer = null, status = 'local', statusMsg = '';
