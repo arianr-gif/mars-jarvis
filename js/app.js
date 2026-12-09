@@ -317,8 +317,14 @@
   UI.clock(); setInterval(() => { UI.clock(); if ($('#view-home').classList.contains('active')) UI.home(Memory.get()); }, 15000);
 
   // Verbindung wiederherstellen (Token aus dieser Sitzung) oder Hinweis zeigen
-  if (Auth.valid()) Memory.loadMemory().catch((e) => toast(e.message, { type: 'err' }));
-  else UI.sync(Auth.state().wasConnected ? 'expired' : 'local');
+  const back = Auth.returnResult();
+  if (back && !back.ok) toast(back.msg, { type: 'err', ms: 7000 });
+  if (Auth.valid()) {
+    Auth.ready.then(() => { UI.account(); UI.home(Memory.get()); });
+    Memory.loadMemory()
+      .then(() => { syncMuteUI(); fillSettings(); mountAvatar(); if (back && back.ok) toast('Mit Google Drive verbunden. Gedächtnis geladen.', { type: 'ok' }); })
+      .catch((e) => toast(e.message, { type: 'err' }));
+  } else UI.sync(Auth.state().wasConnected ? 'expired' : 'local');
 
   // Sicherheitsnetz: ausstehende Änderungen regelmäßig und beim Verlassen speichern
   setInterval(() => { if (Memory.info().dirty && Auth.valid()) Memory.saveMemory().catch(() => {}); }, 60000);

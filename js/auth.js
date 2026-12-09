@@ -66,22 +66,46 @@
     try { sessionStorage.setItem(SS_KEY, JSON.stringify({ token, expiresAt, profile })); } catch (e) {}
   }
 
-  /* Muss aus einem Tipp/Klick heraus aufgerufen werden (Pop-up-Regeln von Safari) */
+  /* Anmeldung per Weiterleitung (kein Pop-up): funktioniert auch als iPad-Home-Bildschirm-App */
+  const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
   function connect() {
     return new Promise((res, rej) => {
-      let c;
-      try { c = ensureClient(); } catch (e) { return rej(e); }
-      pending = { res, rej };
-      c.requestAccessToken({ prompt: ls.get('mj.wasConnected') ? '' : 'consent' });
+      const id = clientId();
+      if (!id) return rej(new Error('Bitte zuerst die OAuth-Client-ID in den Einstellungen eintragen.'));
+      const nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
+      try { sessionStorage.setItem('mj.oauthState', nonce); sessionStorage.setItem('mj.returnView', location.hash.slice(1) || 'home'); } catch (e) {}
+      const p = new URLSearchParams({ client_id: id, redirect_uri: REDIRECT, response_type: 'token', scope: CFG.SCOPES, include_granted_scopes: 'true', state: nonce });
+      if (!ls.get('mj.wasConnected')) p.set('prompt', 'consent select_account');
+      location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + p.toString());
     });
   }
+
+  /* Rückkehr von Google: Token aus der Adresse lesen und Adresse aufräumen */
+  let returnResult = null;
+  (function handleReturn() {
+    const h = location.hash.slice(1);
+    if (!/(^|&)(access_token|error)=/.test(h)) return;
+    const q = new URLSearchParams(h);
+    let saved = null, view = 'home';
+    try { saved = sessionStorage.getItem('mj.oauthState'); view = sessionStorage.getItem('mj.returnView') || 'settings'; sessionStorage.removeItem('mj.oauthState'); } catch (e) {}
+    history.replaceState(null, '', location.pathname + location.search + '#' + view);
+    if (q.get('error')) { returnResult = { ok: false, msg: q.get('error') === 'access_denied' ? 'Anmeldung abgebrochen.' : 'Google-Anmeldung fehlgeschlagen: ' + q.get('error') }; return; }
+    if (saved && q.get('state') !== saved) { returnResult = { ok: false, msg: 'Anmeldung abgelehnt (Sicherheitsprüfung).' }; return; }
+    if (!(q.get('scope') || '').includes('drive.file')) { returnResult = { ok: false, msg: 'Ohne Drive-Zugriff kann Jarvis nichts speichern. Bitte bei der Anmeldung das Häkchen bei Google Drive setzen.' }; return; }
+    token = q.get('access_token');
+    expiresAt = Date.now() + (Number(q.get('expires_in') || 3600) - 60) * 1000;
+    ls.set('mj.wasConnected', '1');
+    persist();
+    returnResult = { ok: true };
+  })();
+  const ready = (async () => { if (returnResult && returnResult.ok) { try { await fetchProfile(); persist(); } catch (e) {} } })();
 
   function disconnect() {
     const t = token;
     token = null; expiresAt = 0; profile = null;
     try { sessionStorage.removeItem(SS_KEY); } catch (e) {}
     ls.del('mj.wasConnected');
-    if (t && gisReady()) { try { google.accounts.oauth2.revoke(t, () => {}); } catch (e) {} }
+    if (t) fetch('https://oauth2.googleapis.com/revoke?token=' + encodeURIComponent(t), { method: 'POST' }).catch(() => {});
     emit();
   }
 
@@ -96,5 +120,5 @@
     return { connected: valid(), expired: !!token && !valid(), wasConnected: !!ls.get('mj.wasConnected'), profile, hasClientId: !!clientId() };
   }
 
-  MJ.Auth = { connect, disconnect, getToken, valid, invalidate, state, clientId, setClientId, on: (f) => listeners.add(f) };
+  MJ.Auth = { returnResult: () => returnResult, ready, connect, disconnect, getToken, valid, invalidate, state, clientId, setClientId, on: (f) => listeners.add(f) };
 })();
