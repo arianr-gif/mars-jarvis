@@ -43,9 +43,17 @@
   const jawAt = (x, y) => Math.min(1, Math.max(0, (MY - 0.02 - y) / 0.09)) * Math.max(0, 1 - (Math.abs(x) / 0.44) ** 2);
   let G = null, mode = 'dots';
   const HB = 1.0, HC = 0.86; let HA = 0.74;                       // Halbachsen: Breite, Höhe, Tiefe
-  const VAR = { jarvis: { jaw: 0.27, tri: false, eye: 1, ha: 0.77, nose: 1.15, brow: 1.3, lip: 0.9 }, stella: { jaw: 0.44, tri: true, eye: 1.18, ha: 0.71, nose: 0.8, brow: 0.8, lip: 1.25 } };
+  const VAR = { jarvis: { jaw: 0.27, tri: false, eye: 1, ha: 0.8, nose: 1.15, brow: 1.6, lip: 0.85, square: true }, stella: { jaw: 0.44, tri: true, eye: 1.18, ha: 0.71, nose: 0.8, brow: 0.8, lip: 1.25 } };
   let V = VAR.jarvis;
-  const narrow = (y) => (y < -0.1 ? 1 - V.jaw * Math.pow(Math.min(1, (-y - 0.1) / 0.9), 1.45) : 1 - 0.06 * Math.max(0, y - 0.55) / 0.45);
+  const narrow = (y) => {
+    if (V.square) {                                            // männlich: breiter, kantiger Unterkiefer, breites Kinn
+      if (y > 0.55) return 1 - 0.04 * (y - 0.55) / 0.45;
+      if (y > -0.18) return 1;
+      if (y > -0.6) return 1 - 0.1 * ((-y - 0.18) / 0.42) ** 2;
+      return 0.9 - 0.36 * Math.min(1, (-y - 0.6) / 0.38) ** 1.15;
+    }
+    return y < -0.1 ? 1 - V.jaw * Math.pow(Math.min(1, (-y - 0.1) / 0.9), 1.45) : 1 - 0.06 * Math.max(0, y - 0.55) / 0.45;
+  };
   function bumps(x, y) {                                       // Gesichtsrelief (nur vorne)
     return V.nose * (holoDeep > 1 ? 0.62 : 1) * (0.24 * g2(x, y, 0, -0.1, holoDeep > 1 ? 0.085 : 0.06, 0.16) + 0.1 * g2(x, y, 0, -0.26, holoDeep > 1 ? 0.1 : 0.075, 0.055))          // Nasenrücken, Spitze
       + 0.035 * (g2(x, y, -0.07, -0.3, 0.035, 0.03) + g2(x, y, 0.07, -0.3, 0.035, 0.03))           // Nasenflügel
@@ -56,10 +64,14 @@
       - 0.03 * (g2(x, y, -0.36, -0.36, 0.1, 0.12) + g2(x, y, 0.36, -0.36, 0.1, 0.12))              // Wangen leicht eingefallen
       + V.lip * (0.05 * g2(x, y, 0, -0.44, 0.15, 0.035) + 0.045 * g2(x, y, 0, -0.56, 0.14, 0.035))           // Ober-/Unterlippe
       + 0.03 * g2(x, y, 0, -0.37, 0.03, 0.04)                                                       // Philtrum
-      + 0.05 * g2(x, y, 0, -0.82, 0.16, 0.07);                                                     // Kinn
+      + (V.square ? 0.075 * g2(x, y, 0, -0.84, 0.24, 0.07) + 0.05 * (g2(x, y, -0.5, -0.66, 0.08, 0.08) + g2(x, y, 0.5, -0.66, 0.08, 0.08))   // breites Kinn, Kieferwinkel
+                  + 0.03 * (g2(x, y, -0.42, -0.06, 0.09, 0.07) + g2(x, y, 0.42, -0.06, 0.09, 0.07))                                                // markante Wangenknochen
+                  - 0.035 * (g2(x, y, -0.4, -0.4, 0.09, 0.12) + g2(x, y, 0.4, -0.4, 0.09, 0.12))                                                 // Wangen darunter hohl
+        : 0.05 * g2(x, y, 0, -0.82, 0.16, 0.07));                                                  // Kinn
   }
+  const wOf = (sphi) => (V.square && sphi < 0 ? Math.pow(1 - Math.pow(Math.abs(sphi), 3), 1 / 3) : Math.pow(Math.max(0, 1 - sphi * sphi), 0.41));
   function headPt(phi, lam) {                                  // phi: Breite (-pi/2..pi/2), lam: Länge (0 = vorne)
-    const sphi = Math.sin(phi), y = HB * Math.sign(sphi) * Math.pow(Math.abs(sphi), 1.08), w = Math.pow(Math.cos(phi), 0.82) * narrow(y);
+    const sphi = Math.sin(phi), y = HB * Math.sign(sphi) * Math.pow(Math.abs(sphi), 1.08), w = wOf(sphi) * narrow(y);
     let x = HA * w * Math.sin(lam), z = HC * w * Math.cos(lam);
     const front = Math.max(0, Math.cos(lam));
     if (z < 0) z *= 1.18 - 0.3 * Math.max(0, -y) + 0.06 * Math.max(0, y); // Hinterkopf ausladender, unten zum Nacken schmaler
@@ -72,7 +84,7 @@
   }
   function frontPt(x, y) {                                     // Punkt auf der Gesichtsfläche zu (x, y)
     const yy = Math.max(-1, Math.min(1, y / HB)), sphi = Math.sign(yy) * Math.pow(Math.abs(yy), 1 / 1.08);
-    const phi = Math.asin(sphi), w = HA * Math.pow(Math.cos(phi), 0.82) * narrow(y);
+    const phi = Math.asin(sphi), w = HA * wOf(sphi) * narrow(y);
     const lam = Math.asin(Math.max(-1, Math.min(1, x / Math.max(1e-3, w))));
     return headPt(phi, lam);
   }
