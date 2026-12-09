@@ -37,6 +37,26 @@
     return z;
   }
 
+  /* ---------- Gitter-Kopf (Drahtgitter wie ein holografischer Scan) ---------- */
+  const jawAt = (x, y) => Math.min(1, Math.max(0, (MY - 0.02 - y) / 0.09)) * Math.max(0, 1 - (Math.abs(x) / 0.44) ** 2);
+  let G = null, mode = 'dots';
+  function buildMesh() {
+    const NY = 36, NU = 24, front = [], back = [];
+    for (let i = 0; i <= NY; i++) {
+      const y = 0.985 - 1.97 * i / NY, w = halfW(y), rf = [], rb = [];
+      for (let j = 0; j <= NU; j++) {
+        const u = -1 + 2 * j / NU, x = u * w * 0.985;
+        let hole = false;
+        for (const [ex, ey] of EYES) if (((x - ex) / (ERX * 1.05)) ** 2 + ((y - ey) / (ERY * 1.3)) ** 2 < 1) hole = true;
+        if (Math.abs(x) < MW * 0.92 && Math.abs(y - MY) < 0.022) hole = true;
+        rf.push(hole ? null : { x, y, z: depth(x, y), j: jawAt(x, y) });
+        rb.push({ x, y, z: -shell(x, y) * 0.92, j: 0 });
+      }
+      front.push(rf); back.push(rb);
+    }
+    return { front, back };
+  }
+
   /* ---------- Punkte erzeugen (einmal) ---------- */
   function build(female) {
     const pts = [];
@@ -167,11 +187,13 @@
     }
 
     const sway = reduced ? 0 : Math.sin(now * 0.00045) * 0.18;
-    const yaw = sway + look.x * 0.3, pitch = -0.04 + look.y * 0.2 + (reduced ? 0 : Math.sin(now * 0.0006) * 0.03);
+    const yaw = (mode === 'mesh' ? 0.32 + sway * 0.7 : sway) + look.x * 0.3, pitch = -0.04 + look.y * 0.2 + (reduced ? 0 : Math.sin(now * 0.0006) * 0.03);
     const cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), F = 3.2;
     const scanY = 1.3 - (((now * 0.00035) % 1) * 2.6);
     const browOff = alert ? 0.025 : speaking ? 0.008 * Math.sin(now * 0.006) : 0;
     const dot = R * 0.0135;
+
+    if (mode === 'mesh') { drawMesh(ctx, now, { cx, cy, R, cyw, syw, cp, sp, F, scanY, speaking, alert }); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; return; }
 
     for (const p of P) {
       let x, y, z, a = 1, s = 1, spr = SPR.c;
@@ -207,6 +229,66 @@
     ctx.globalCompositeOperation = 'source-over';
   }
 
+  function drawMesh(ctx, now, o) {
+    if (!G) G = buildMesh();
+    const { cx, cy, R, cyw, syw, cp, sp, F, scanY, speaking, alert } = o;
+    const proj = (x, y, z) => {
+      const x1 = x * cyw + z * syw, z1 = -x * syw + z * cyw;
+      const y1 = y * cp - z1 * sp, z2 = y * sp + z1 * cp, k = F / (F - z2);
+      return [cx + x1 * R * k, cy - y1 * R * k, z2, k];
+    };
+    const B = 7, paths = Array.from({ length: B }, () => []);
+    const vert = (v) => { if (!v) return null; const y = v.y - (v.j ? openS * 0.1 * v.j : 0); const q = proj(v.x, y, v.z); q.push(y); return q; };
+    const bucket = (a, b) => {
+      let bri = 0.06 + 0.94 * Math.min(1, Math.max(0, ((a[2] + b[2]) / 2 + 0.5) / 1.15)) ** 1.8;
+      bri += 0.55 * Math.exp(-(((a[4] + b[4]) / 2 - scanY) ** 2) / 0.004);
+      return Math.max(0, Math.min(B - 1, Math.floor(bri * B)));
+    };
+    const addGrid = (rows, step) => {
+      const P2 = rows.map((r) => r.map(vert));
+      for (let i = 0; i < P2.length; i++) for (let j = 0; j < P2[i].length; j++) {
+        const a = P2[i][j]; if (!a) continue;
+        if (j + 1 < P2[i].length && P2[i][j + 1] && (step === 1 || i % step === 0)) { const b = P2[i][j + 1]; paths[bucket(a, b)].push(a, b); }
+        if (i + 1 < P2.length && P2[i + 1][j] && (step === 1 || j % step === 0)) { const b = P2[i + 1][j]; paths[bucket(a, b)].push(a, b); }
+      }
+      return P2;
+    };
+    addGrid(G.back, 2);
+    const PF = addGrid(G.front, 1);
+    const col = alert ? '190,225,255' : '120,190,255';
+    for (const pass of [[3.2, 0.10], [1.1, 0.75]]) {
+      ctx.lineWidth = pass[0] * Math.max(0.6, R / 260);
+      for (let b = 0; b < B; b++) {
+        const segs = paths[b]; if (!segs.length) continue;
+        ctx.strokeStyle = `rgba(${col},${(((b + 1) / B) * pass[1]).toFixed(3)})`;
+        ctx.beginPath();
+        for (let s = 0; s < segs.length; s += 2) { ctx.moveTo(segs[s][0], segs[s][1]); ctx.lineTo(segs[s + 1][0], segs[s + 1][1]); }
+        ctx.stroke();
+      }
+    }
+    // leuchtende Knotenpunkte
+    const dot = R * 0.012;
+    for (const row of PF) for (const q of row) {
+      if (!q) continue;
+      const bri = Math.min(1, Math.max(0, (q[2] + 0.2) / 0.9)) ** 2;
+      if (bri < 0.25) continue;
+      ctx.globalAlpha = bri * 0.9; const r = dot * q[3];
+      ctx.drawImage(SPR.c, q[0] - r * 2, q[1] - r * 2, r * 4, r * 4);
+    }
+    // Augen: helle Lidränder + Iris
+    for (const [ex, ey] of EYES) {
+      const pts = [];
+      for (let t = 0; t <= 24; t++) { const a = (t / 24) * Math.PI * 2, x = ex + Math.cos(a) * ERX, y = ey + Math.sin(a) * ERY * lid; pts.push(proj(x, y, depth(x, y) + 0.01)); }
+      ctx.globalAlpha = 1; ctx.strokeStyle = `rgba(${alert ? '220,240,255' : '170,215,255'},0.7)`; ctx.lineWidth = Math.max(1, R / 220);
+      ctx.beginPath(); pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke();
+      if (lid > 0.35) { const q = proj(ex + look.x * 0.04, ey + look.y * 0.015, depth(ex, ey) + 0.02), r = R * 0.036 * q[3]; ctx.globalAlpha = 0.95; ctx.drawImage(speaking ? SPR.w : alert ? SPR.o : SPR.w, q[0] - r, q[1] - r, r * 2, r * 2); }
+    }
+    // Lippen
+    const lip = (dy, drop) => { const pts = []; for (let t = 0; t <= 16; t++) { const x = -MW + (2 * MW * t) / 16, cur = 0.02 * Math.cos((x / MW) * Math.PI / 2); const y = MY + dy * cur - drop; pts.push(proj(x, y, depth(x, y) + 0.015)); } return pts; };
+    ctx.strokeStyle = `rgba(${speaking ? '235,245,255' : '170,215,255'},0.95)`; ctx.lineWidth = Math.max(1.2, R / 170);
+    for (const pts of [lip(1, -0.004), lip(-1, openS * 0.1)]) { ctx.beginPath(); pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke(); }
+  }
+
   function onPointer(e) {
     const vw = window.innerWidth || 1, vh = window.innerHeight || 1;
     lookT.x = Math.max(-1, Math.min(1, (e.clientX / vw) * 2 - 1));
@@ -216,5 +298,5 @@
   window.addEventListener('pointermove', onPointer, { passive: true });
   window.addEventListener('pointerdown', onPointer, { passive: true });
 
-  MJ.Face = { svg, refresh, setFemale: (b) => { b = !!b; if (b !== F) { F = b; P = null; } }, word: () => { pulse = Math.min(0.6, pulse + 0.45); } };
+  MJ.Face = { setMode: (m) => { mode = m === 'mesh' ? 'mesh' : 'dots'; }, svg, refresh, setFemale: (b) => { b = !!b; if (b !== F) { F = b; P = null; } }, word: () => { pulse = Math.min(0.6, pulse + 0.45); } };
 })();
