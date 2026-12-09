@@ -57,7 +57,17 @@ function Do-Action([string]$name, $body) {
       if ($q.Length -gt 120) { $q = $q.Substring(0, 120) }
       if (-not $q) { return @{ ok = $false; error = 'query' } }
       $enc = [uri]::EscapeDataString($q)
-      if ($body.service -eq 'youtube') { Start-Process ('https://www.youtube.com/results?search_query=' + $enc) }
+      if ($body.service -eq 'youtube') {
+        $url = 'https://www.youtube.com/results?search_query=' + $enc
+        $played = $false
+        try {
+          $r = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 8 -Headers @{ 'Accept-Language' = 'de-DE,de;q=0.9' }
+          $m = [regex]::Match($r.Content, '"videoId":"([A-Za-z0-9_-]{11})"')
+          if ($m.Success) { $url = 'https://www.youtube.com/watch?v=' + $m.Groups[1].Value; $played = $true }
+        } catch {}
+        Start-Process $url
+        return @{ ok = $true; played = $played }
+      }
       else {
         try { Start-Process ('spotify:search:' + $enc) } catch { Start-Process ('https://open.spotify.com/search/' + $enc) }
       }
@@ -93,6 +103,74 @@ function Find-App([string]$raw) {
     foreach ($n in $names) { if ($n -and (Norm ([string]$n)) -eq $want) { return $a } }
   }
   return $null
+}
+
+# ---- Alle installierten Programme, Steam- und Epic-Spiele finden (nur per Namen, wie die Windows-Suche) ----
+function Find-StartApp([string]$raw) {
+  $want = Norm $raw
+  if ($want.Length -lt 2) { return $null }
+  $apps = @(Get-StartApps -ErrorAction SilentlyContinue)
+  $hit = $apps | Where-Object { (Norm $_.Name) -eq $want } | Select-Object -First 1
+  if (-not $hit) { $hit = $apps | Where-Object { (Norm $_.Name).StartsWith($want) } | Select-Object -First 1 }
+  if (-not $hit -and $want.Length -ge 3) { $hit = $apps | Where-Object { (Norm $_.Name).Contains($want) } | Select-Object -First 1 }
+  return $hit
+}
+
+function Get-SteamGames {
+  $games = @()
+  try {
+    $sp = (Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction Stop).SteamPath
+    if (-not $sp) { return @() }
+    $libs = @($sp)
+    $vdf = Join-Path $sp 'steamapps\libraryfolders.vdf'
+    if (Test-Path $vdf) {
+      foreach ($m in [regex]::Matches((Get-Content $vdf -Raw), '"path"\s+"([^"]+)"')) { $libs += ($m.Groups[1].Value -replace '\\\\', '\') }
+    }
+    foreach ($l in ($libs | Select-Object -Unique)) {
+      $dir = Join-Path $l 'steamapps'
+      if (-not (Test-Path $dir)) { continue }
+      foreach ($f in Get-ChildItem $dir -Filter 'appmanifest_*.acf' -ErrorAction SilentlyContinue) {
+        $t = Get-Content $f.FullName -Raw
+        $id = [regex]::Match($t, '"appid"\s+"(\d+)"').Groups[1].Value
+        $nm = [regex]::Match($t, '"name"\s+"([^"]+)"').Groups[1].Value
+        if ($id -and $nm -and $nm -notmatch 'Steamworks|Redistributable') { $games += [pscustomobject]@{ Name = $nm; Uri = "steam://rungameid/$id" } }
+      }
+    }
+  } catch {}
+  return $games
+}
+
+function Get-EpicGames {
+  $games = @()
+  $dir = Join-Path $env:ProgramData 'Epic\EpicGamesLauncher\Data\Manifests'
+  if (Test-Path $dir) {
+    foreach ($f in Get-ChildItem $dir -Filter '*.item' -ErrorAction SilentlyContinue) {
+      try {
+        $j = Get-Content $f.FullName -Raw | ConvertFrom-Json
+        if ($j.DisplayName -and $j.AppName) { $games += [pscustomobject]@{ Name = [string]$j.DisplayName; Uri = ('com.epicgames.launcher://apps/{0}?action=launch&silent=true' -f $j.AppName) } }
+      } catch {}
+    }
+  }
+  return $games
+}
+
+function Find-Game([string]$raw) {
+  $want = Norm $raw
+  if ($want.Length -lt 3) { return $null }
+  $all = @(Get-SteamGames) + @(Get-EpicGames)
+  $hit = $all | Where-Object { (Norm $_.Name) -eq $want } | Select-Object -First 1
+  if (-not $hit) { $hit = $all | Where-Object { (Norm $_.Name).Contains($want) } | Select-Object -First 1 }
+  return $hit
+}
+
+$DenyProcs = @('explorer', 'dwm', 'winlogon', 'csrss', 'services', 'lsass', 'svchost', 'system', 'idle', 'smss', 'wininit', 'powershell', 'pwsh', 'conhost', 'taskmgr', 'searchhost', 'startmenuexperiencehost', 'shellexperiencehost')
+function Find-Procs([string]$raw) {
+  $want = Norm $raw
+  if ($want.Length -lt 3) { return @() }
+  return @(Get-Process -ErrorAction SilentlyContinue | Where-Object {
+    $_.MainWindowHandle -ne 0 -and ($DenyProcs -notcontains $_.ProcessName.ToLower()) -and
+    ((Norm $_.ProcessName).Contains($want) -or (Norm $_.MainWindowTitle).Contains($want))
+  })
 }
 
 function Send($ctx, [int]$code, $obj) {
@@ -149,7 +227,7 @@ while ($listener.IsListening) {
 
     $path = $req.Url.AbsolutePath.TrimEnd('/')
     if ($path -eq '/ping') {
-      Send $ctx 200 @{ ok = $true; name = 'Jarvis PC-Helfer'; version = 3 }
+      Send $ctx 200 @{ ok = $true; name = 'Jarvis PC-Helfer'; version = 4 }
     }
     elseif ($path -eq '/apps') {
       $list = @(Get-Apps | ForEach-Object { @{ key = $_.key; label = $_.label } })
@@ -159,26 +237,48 @@ while ($listener.IsListening) {
       $reader = New-Object System.IO.StreamReader($req.InputStream, [System.Text.Encoding]::UTF8)
       $body = $reader.ReadToEnd() | ConvertFrom-Json
       $hit = Find-App ([string]$body.name)
-      if (-not $hit) { Send $ctx 200 @{ ok = $false; unknown = $true }; continue }
-      if ($hit.args) { Start-Process -FilePath $hit.open -ArgumentList $hit.args } else { Start-Process -FilePath $hit.open }
-      Write-Host ("  {0}  geoeffnet: {1}" -f (Get-Date -Format 'HH:mm:ss'), $hit.label)
-      Send $ctx 200 @{ ok = $true; label = $hit.label }
+      if ($hit) {
+        if ($hit.args) { Start-Process -FilePath $hit.open -ArgumentList $hit.args } else { Start-Process -FilePath $hit.open }
+        Write-Host ("  {0}  geoeffnet: {1}" -f (Get-Date -Format 'HH:mm:ss'), $hit.label)
+        Send $ctx 200 @{ ok = $true; label = $hit.label }
+        continue
+      }
+      $g = Find-Game ([string]$body.name)
+      if ($g) {
+        Start-Process -FilePath $g.Uri
+        Write-Host ("  {0}  Spiel gestartet: {1}" -f (Get-Date -Format 'HH:mm:ss'), $g.Name)
+        Send $ctx 200 @{ ok = $true; label = $g.Name }
+        continue
+      }
+      $sa = Find-StartApp ([string]$body.name)
+      if ($sa) {
+        Start-Process -FilePath ('shell:AppsFolder\' + $sa.AppID)
+        Write-Host ("  {0}  App gestartet: {1}" -f (Get-Date -Format 'HH:mm:ss'), $sa.Name)
+        Send $ctx 200 @{ ok = $true; label = $sa.Name }
+        continue
+      }
+      Send $ctx 200 @{ ok = $false; unknown = $true }
     }
     elseif ($path -eq '/close' -and $req.HttpMethod -eq 'POST') {
       $reader = New-Object System.IO.StreamReader($req.InputStream, [System.Text.Encoding]::UTF8)
       $body = $reader.ReadToEnd() | ConvertFrom-Json
       $hit = Find-App ([string]$body.name)
-      if (-not $hit) { Send $ctx 200 @{ ok = $false; unknown = $true }; continue }
-      $pn = @($hit.process) | Where-Object { $_ }
-      if (-not $pn) { Send $ctx 200 @{ ok = $false; noprocess = $true; label = $hit.label }; continue }
       $procs = @()
-      foreach ($n in $pn) { $procs += @(Get-Process -Name ([string]$n) -ErrorAction SilentlyContinue) }
-      if ($procs.Count -eq 0) { Send $ctx 200 @{ ok = $false; notrunning = $true; label = $hit.label }; continue }
+      $label = [string]$body.name
+      if ($hit) {
+        $label = [string]$hit.label
+        foreach ($n in @($hit.process | Where-Object { $_ })) { $procs += @(Get-Process -Name ([string]$n) -ErrorAction SilentlyContinue) }
+      }
+      if ($procs.Count -eq 0) {
+        $procs = @(Find-Procs ([string]$body.name))
+        if ($procs.Count -eq 0 -and $hit) { $procs = @(Find-Procs ([string]$hit.label)) }
+      }
+      if ($procs.Count -eq 0) { Send $ctx 200 @{ ok = $false; notrunning = $true; label = $label }; continue }
       foreach ($p in $procs) { try { [void]$p.CloseMainWindow() } catch {} }
       Start-Sleep -Seconds 3
       foreach ($p in $procs) { try { $p.Refresh(); if (-not $p.HasExited) { $p.Kill() } } catch {} }
-      Write-Host ("  {0}  geschlossen: {1}" -f (Get-Date -Format 'HH:mm:ss'), $hit.label)
-      Send $ctx 200 @{ ok = $true; label = $hit.label }
+      Write-Host ("  {0}  geschlossen: {1}" -f (Get-Date -Format 'HH:mm:ss'), $label)
+      Send $ctx 200 @{ ok = $true; label = $label }
     }
     elseif ($path -eq '/do' -and $req.HttpMethod -eq 'POST') {
       $reader = New-Object System.IO.StreamReader($req.InputStream, [System.Text.Encoding]::UTF8)

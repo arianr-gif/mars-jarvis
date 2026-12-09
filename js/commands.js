@@ -220,6 +220,7 @@
 
     // Musik suchen/abspielen (Spotify, YouTube), Updates, Headset
     [rx('^(?:spiel(?:e)?|play|such(?:e)?|search)(?: (?:mir|bitte|doch))* (.+?) (?:auf|in|bei|on|at) (spotify|youtube|you tube)$'), (m) => ({ action: 'pc', pc: 'music', args: { service: /you/i.test(m[2]) ? 'youtube' : 'spotify', query: clean(m[1]).replace(/^(?:die |das |den |den song |das lied |musik von |musik )/i, '') || clean(m[1]) }, reply: '' })],
+    [rx('^(?:spiel(?:e)?|play)(?: (?:mir|bitte|doch))* (?:musik|die musik|das lied|den song|lied|song)(?: von)? (.+)$'), (m) => ({ action: 'pc', pc: 'music', args: { service: 'youtube', query: clean(m[1]) }, reply: '' })],
     [rx('^(?:prüf(?:e)?|pruef(?:e)?|schau|guck|check|such)\\w*(?: mal)?(?: nach)?(?: ob)?(?: es)?(?: neue| meine)? updates?(?: da (?:sind)?| gibt| verfügbar)?$'), () => ({ action: 'pc', pc: 'updates', reply: '' })],
     [rx('^(?:gibt es|sind)(?: neue| meine)? updates?(?: da| verfügbar)?$'), () => ({ action: 'pc', pc: 'updates', reply: '' })],
     [rx('^(?:check|are there)(?: for)?(?: new)? updates?$'), () => ({ action: 'pc', pc: 'updates', reply: '' })],

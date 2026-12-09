@@ -95,7 +95,7 @@
   };
   function pcReply(act, res, r) {
     const en = r.lang === 'en';
-    if (act === 'music') { const sv = r.args.service === 'youtube' ? 'YouTube' : 'Spotify'; return en ? `Searching ${r.args.query} on ${sv}. Tap play there.` : `Ich suche ${r.args.query} auf ${sv}. Tipp dort auf Play.`; }
+    if (act === 'music') { const sv = r.args.service === 'youtube' ? 'YouTube' : 'Spotify'; if (res.played) return en ? `Playing ${r.args.query} on YouTube.` : `Ich spiele ${r.args.query} auf YouTube.`; return en ? `Searching ${r.args.query} on ${sv}. Tap play there.` : `Ich suche ${r.args.query} auf ${sv}. Tipp dort auf Play.`; }
     if (act === 'updates') {
       const n = res.count || 0;
       if (!n) return en ? 'No new updates found.' : 'Keine neuen Updates gefunden. Windows ist auf dem neuesten Stand.';
@@ -115,7 +115,7 @@
     let err = '';
     if (Helper.configured()) {
       try {
-        const res = await Helper.doAction(act, r.args, act === 'updates' ? 60000 : undefined);
+        const res = await Helper.doAction(act, r.args, act === 'updates' ? 60000 : act === 'music' ? 20000 : undefined);
         if (res && res.ok) return say(text, source, pcReply(act, res, r), r.lang);
         err = res && res.unknown ? 'Dieser PC-Helfer ist veraltet. Lade ihn in den Einstellungen neu herunter und starte ihn neu.' : 'Das hat nicht geklappt.';
       } catch (e) { err = e.message; }

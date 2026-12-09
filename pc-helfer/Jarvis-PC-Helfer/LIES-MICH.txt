@@ -16,6 +16,16 @@ Aktionen (feste Liste im Helfer)
   "Pause", "naechster Titel", "vorheriger Titel", "sperre den PC", "zeig den Desktop".
 - Mehr kann Jarvis nicht ausloesen. (Fenster schliessen gibt es bewusst nicht: Es wuerde Jarvis selbst schliessen.)
 
+Version 4: Alles per Namen, Autostart
+- "Oeffne <Name>": findet jetzt AUTOMATISCH jedes installierte Programm (wie die Windows-Suche), jedes Steam-Spiel und jedes
+  Epic-Spiel - ohne Eintrag in apps.json. Eintraege in apps.json haben Vorrang (z. B. eigene Kurznamen).
+- "Schliesse <Name>": schliesst auch Programme ohne Eintrag, solange sie ein offenes Fenster haben (Windows-Systemprozesse sind gesperrt).
+- "Spiel Musik von <Name>" oder "Spiel das Lied <Titel>": sucht auf YouTube und startet das erste Video direkt.
+  (Spotify startet nur die Suche, dort einmal auf Play tippen.)
+- Autostart: AUTOSTART-AN.bat doppelklicken - der Helfer startet dann unsichtbar mit Windows, kein schwarzes Fenster mehr.
+  AUTOSTART-AUS.bat schaltet es wieder ab. Den Ordner danach nicht mehr verschieben.
+  (Den Schluessel findest du jederzeit in der Datei token.txt.)
+
 Version 3: Musik, Schliessen, Updates, Headset
 - "Spiel <Titel> auf Spotify" / "... auf YouTube": oeffnet die Suche. Dort einmal auf Play tippen
   (automatisches Abspielen erlauben Spotify und YouTube ohne eigene Anmeldung nicht).
