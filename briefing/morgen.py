@@ -164,7 +164,7 @@ def school_today():
     if not plan or free_day(now.date()):
         return "🎒 Heute keine Schule."
     blocks = " und ".join(f"{a}–{b}" for a, b in plan)
-    return f"🎒 Schule deines Sohnes heute: {blocks} Uhr."
+    return f"🎒 Schule heute: {blocks} Uhr."
 
 
 def chat_id():
@@ -188,8 +188,8 @@ def main():
     if not wait_for_slot():
         return
     now = dt.datetime.now(TZ)
-    name = os.environ.get("NAME", "Arian")
-    msg = [f"☀️ Guten Morgen, {name}. Hier ist Jarvis mit deinem {WOCHENTAG[now.weekday()]}, {now.day}. {MONAT[now.month - 1]}.", ""]
+    name = os.environ.get("NAME", "").strip()
+    msg = [f"☀️ Guten Morgen{', ' + name if name else ''}! Hier ist Jarvis mit deinem {WOCHENTAG[now.weekday()]}, {now.day}. {MONAT[now.month - 1]}.", ""]
     try:
         msg += [f"Wetter in {CITY}:"] + weather()
     except Exception as e:
@@ -212,8 +212,8 @@ def main():
     elif ev:
         msg += ["📅 Heute steht an:"] + ev
     else:
-        msg.append("📅 Heute stehen keine Termine im Kalender. Freie Bahn, Sir.")
-    msg += ["", "Einen erfolgreichen Tag. – Jarvis"]
+        msg.append("📅 Heute stehen keine Termine im Kalender.")
+    msg += ["", "Hab einen guten Tag! – Jarvis"]
     text = "\n".join(msg)
     print(text)
     if DRY:
