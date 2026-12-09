@@ -381,3 +381,20 @@ input,select,textarea{background:rgba(255,255,255,.04)!important;border-color:va
 .ap small{display:block;font-weight:500;font-size:12px;color:var(--mute);margin-top:2px}
 .ap:hover{border-color:var(--lilac)}
 .ap[aria-checked=true]{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan),0 0 22px -8px var(--cyan);background:rgba(77,163,255,.08)}
+
+/* ---------- Farbpaletten ---------- */
+:root{--face-hex:#6db8ff;--face-hi:#dbeaff}
+body[data-theme=blau]{--cyan:#4da3ff;--cyan2:#2f7cf6;--lilac:#cbbfff;--dim:#d4cdf5;--mute:#a69dd2;--face-hex:#6db8ff;--face-hi:#d3e9ff}
+body[data-theme=gold]{--cyan:#ffb547;--cyan2:#d8642a;--lilac:#ffd7a8;--dim:#f3dcc4;--mute:#c9a283;--face-hex:#ffbe5a;--face-hi:#ffebcd}
+body[data-theme=gruen]{--cyan:#3dff8a;--cyan2:#15a852;--lilac:#c4ffd8;--dim:#cdf2da;--mute:#8fc7a4;--face-hex:#5aff96;--face-hi:#cdffdf}
+body[data-theme=lila]{--cyan:#b26bff;--cyan2:#8a3df0;--lilac:#f0d9ff;--dim:#e5d4fa;--mute:#b49ad6;--face-hex:#be82ff;--face-hi:#ebd9ff}
+body[data-theme=eis]{--cyan:#9fe8ff;--cyan2:#3fa9d6;--lilac:#ffffff;--dim:#e6f0f5;--mute:#a9bcc6;--face-hex:#cdf0ff;--face-hi:#f0faff}
+body[data-theme=rot]{--cyan:#ff4d5e;--cyan2:#cf2436;--lilac:#ffc7cc;--dim:#f2d0d3;--mute:#c79599;--face-hex:#ff5f69;--face-hi:#ffcfd2}
+body[data-theme=tuerkis]{--cyan:#3ff0e0;--cyan2:#119e94;--lilac:#c8fff9;--dim:#d0f2ee;--mute:#8cc4bf;--face-hex:#50f0e1;--face-hi:#cafaf6}
+.theme-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;margin-top:8px}
+.tp{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:14px;border:1px solid var(--line2);background:rgba(255,255,255,.03);color:var(--ink);text-align:left;font-weight:700;font-size:14px;transition:.2s}
+.tp i{display:flex;height:30px;border-radius:8px;overflow:hidden;background:#050507;border:1px solid rgba(255,255,255,.08)}
+.tp i b{flex:1}
+.tp:hover{border-color:var(--lilac)}
+.tp[aria-checked=true]{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan),0 0 22px -8px var(--cyan)}
+[data-stab-panel=look] > .panel:first-child{grid-column:1/-1}

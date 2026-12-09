@@ -189,13 +189,25 @@
     x.fillStyle = g; x.fillRect(0, 0, 32, 32); return c;
   }
   let SPR = null, F = false;
+  /* Farbpalette: alle Gesichtsfarben werden aus einer Grundfarbe abgeleitet (heller → Richtung Weiß, dunkler → Richtung Schwarz) */
+  let TH = [109, 184, 255], TH_H = 208;
+  const lum = (r, g, b) => (r + g + b) / 765;
+  function C(r, g, b) {
+    const L = lum(r, g, b), b0 = lum(...TH);
+    let out;
+    if (L <= b0) { const k = L / b0; out = TH.map((v) => v * k); }
+    else { const k = (L - b0) / (1 - b0); out = TH.map((v) => v + (255 - v) * k); }
+    return out.map((v) => Math.round(Math.max(0, Math.min(255, v)))).join(',');
+  }
+  function makeSprites() { SPR = { c: sprite(C(109, 184, 255)), o: sprite(C(190, 220, 255)), w: sprite(C(240, 248, 255)) }; }
+  function hueOf([r, g, b]) { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (!d) return 0; let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return Math.round(h * 60 + 360) % 360; }
 
   /* ---------- Einbinden ---------- */
   function svg() { return '<div class="jf3"><canvas aria-label="3D-Gesicht von Jarvis" role="img"></canvas><div class="reactor-state jf-state">Bereit</div></div>'; }
 
   function refresh() {
     if (!P) P = build(F);
-    if (!SPR) SPR = { c: sprite('109,184,255'), o: sprite('190,220,255'), w: sprite('240,248,255') };
+    if (!SPR) makeSprites();
     views.forEach((v) => v.ro && v.ro.disconnect());
     views = Array.from(document.querySelectorAll('.jf3 canvas')).map((cv) => {
       const v = { cv, ctx: cv.getContext('2d'), w: 0, h: 0, dpr: 1 };
@@ -335,7 +347,7 @@
       }
     };
     quads(N, 'n'); quads(P, 'g');
-    const col = alert ? '200,230,255' : '125,195,255';
+    const col = alert ? C(200,230,255) : C(125,195,255);
     for (const pass of [[3.4, 0.09], [1.0, 0.8]]) {
       ctx.lineWidth = pass[0] * Math.max(0.6, R / 260);
       for (let b = 0; b < B; b++) {
@@ -361,27 +373,27 @@
     for (const sg of [-1, 1]) for (let k = 0; k < 3; k++) {
       const pts = [];
       for (let t = 0; t <= 14; t++) { const u = t / 14, x = sg * (0.1 + u * 0.34), y = 0.255 + browUp + 0.045 * Math.sin(Math.PI * (0.25 + u * 0.75)) - u * 0.02 + k * 0.012; pts.push(onFace(x, y, 0.025)); }
-      line(pts, alert ? '225,242,255' : '190,225,255', 0.75 - k * 0.18, lw * 1.3);
+      line(pts, alert ? C(225,242,255) : C(190,225,255), 0.75 - k * 0.18, lw * 1.3);
     }
     // Augen: Lidränder (mandelförmig) + Iris
     for (const [ex, ey] of EYES) {
       const up = [], lo = [];
       for (let t = 0; t <= 18; t++) { const u = -1 + (2 * t) / 18, x = ex + u * ERX, h = Math.sqrt(Math.max(0, 1 - u * u)); up.push(onFace(x, ey + ERY * 1.15 * h * lid, 0.012)); lo.push(onFace(x, ey - ERY * 0.8 * h * lid, 0.012)); }
-      line(up, '200,232,255', 0.6, lw); line(lo, '170,215,255', 0.4, lw * 0.8);
+      line(up, C(200,232,255), 0.6, lw); line(lo, C(170,215,255), 0.4, lw * 0.8);
       if (lid > 0.3) {
         const q = onFace(ex + look.x * 0.035, ey + look.y * 0.012, 0.03), r = R * 0.075 * V.eye * q[3];
         ctx.globalAlpha = 0.55; ctx.drawImage(SPR.c, q[0] - r * 1.6, q[1] - r * 1.6, r * 3.2, r * 3.2);   // Leuchten
         ctx.globalAlpha = 1; ctx.drawImage(alert ? SPR.w : SPR.o, q[0] - r * 0.55, q[1] - r * 0.55, r * 1.1, r * 1.1); // Iris
-        ctx.strokeStyle = 'rgba(150,215,255,0.9)'; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(q[0], q[1], r * 0.42, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = `rgba(${C(150,215,255)},0.9)`; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(q[0], q[1], r * 0.42, 0, Math.PI * 2); ctx.stroke();
       }
     }
     // Nase: Nasenflügel und Nasenspitze
-    for (const sg of [-1, 1]) { const pts = []; for (let t = 0; t <= 10; t++) { const a = Math.PI * (0.15 + 0.85 * t / 10), x = sg * (0.03 + 0.06 * Math.sin(a)), y = -0.29 + 0.045 * Math.cos(a); pts.push(onFace(x, y, 0.02)); } line(pts, '170,215,255', 0.8, lw); }
-    { const pts = []; for (let t = 0; t <= 8; t++) { const x = -0.035 + 0.07 * t / 8; pts.push(onFace(x, -0.315 - 0.012 * Math.sin(Math.PI * t / 8), 0.02)); } line(pts, '190,225,255', 0.7, lw); }
+    for (const sg of [-1, 1]) { const pts = []; for (let t = 0; t <= 10; t++) { const a = Math.PI * (0.15 + 0.85 * t / 10), x = sg * (0.03 + 0.06 * Math.sin(a)), y = -0.29 + 0.045 * Math.cos(a); pts.push(onFace(x, y, 0.02)); } line(pts, C(170,215,255), 0.8, lw); }
+    { const pts = []; for (let t = 0; t <= 8; t++) { const x = -0.035 + 0.07 * t / 8; pts.push(onFace(x, -0.315 - 0.012 * Math.sin(Math.PI * t / 8), 0.02)); } line(pts, C(190,225,255), 0.7, lw); }
     // Lippen
     const lip = (dy, drop) => { const pts = []; for (let t = 0; t <= 20; t++) { const u = -1 + 2 * t / 20, x = u * MW, bow = dy > 0 ? 0.022 * Math.cos(u * Math.PI / 2) - 0.008 * Math.exp(-(u * u) / 0.02) + 0.006 * Math.exp(-((Math.abs(u) - 0.22) ** 2) / 0.01) : 0.026 * Math.cos(u * Math.PI / 2); pts.push(onFace(x, MY + (dy > 0 ? bow : -bow) - drop, 0.015)); } return pts; };
-    line(lip(1, -0.003), speaking ? '235,245,255' : '175,218,255', 0.9, lw * 1.2);
-    line(lip(-1, openS * 0.1), speaking ? '235,245,255' : '175,218,255', 0.8, lw * 1.2);
+    line(lip(1, -0.003), speaking ? C(235,245,255) : C(175,218,255), 0.9, lw * 1.2);
+    line(lip(-1, openS * 0.1), speaking ? C(235,245,255) : C(175,218,255), 0.8, lw * 1.2);
   }
 
   /* ---------- Punkte-Kopf: ganzer Kopf aus leuchtenden Punkten, mit Licht und Schatten ---------- */
@@ -476,11 +488,11 @@
     const by = Hh * 0.9, bw = Math.min(W * 0.36, R * 1.15), bh = bw * 0.22;
     ctx.globalCompositeOperation = 'lighter';
     const cone = ctx.createLinearGradient(0, by, 0, cy - R * 0.6);
-    cone.addColorStop(0, 'rgba(70,160,255,0.22)'); cone.addColorStop(0.5, 'rgba(70,160,255,0.05)'); cone.addColorStop(1, 'rgba(70,160,255,0)');
+    cone.addColorStop(0, `rgba(${C(70,160,255)},0.22)`); cone.addColorStop(0.5, `rgba(${C(70,160,255)},0.05)`); cone.addColorStop(1, `rgba(${C(70,160,255)},0)`);
     ctx.fillStyle = cone; ctx.beginPath(); ctx.moveTo(cx - bw * 0.85, by); ctx.lineTo(cx - R * 0.6, cy + R * 0.2); ctx.lineTo(cx + R * 0.6, cy + R * 0.2); ctx.lineTo(cx + bw * 0.85, by); ctx.closePath(); ctx.fill();
     ctx.save(); ctx.translate(cx, by); ctx.scale(1, bh / bw);
     const disc = ctx.createRadialGradient(0, 0, 0, 0, 0, bw);
-    disc.addColorStop(0, 'rgba(190,235,255,0.9)'); disc.addColorStop(0.3, 'rgba(80,170,255,0.6)'); disc.addColorStop(0.75, 'rgba(40,110,230,0.25)'); disc.addColorStop(1, 'rgba(30,90,200,0)');
+    disc.addColorStop(0, `rgba(${C(190,235,255)},0.9)`); disc.addColorStop(0.3, `rgba(${C(80,170,255)},0.6)`); disc.addColorStop(0.75, `rgba(${C(40,110,230)},0.25)`); disc.addColorStop(1, `rgba(${C(30,90,200)},0)`);
     ctx.fillStyle = disc; ctx.beginPath(); ctx.arc(0, 0, bw, 0, Math.PI * 2); ctx.fill();
     ctx.lineWidth = 2; const rot = reduced ? 0 : now * 0.0004;
     for (const [rr, al, dash] of [[0.95, 0.9, 0], [0.75, 0.7, 1], [0.55, 0.5, 1], [0.35, 0.6, 0]]) {
@@ -516,7 +528,7 @@
       const fadeB = Math.min(1, Math.max(0, (t.ym + 0.98) / 0.3));            // unten auflösen
       let l = 6 + 80 * t.sh ** 2.8, a = 0.92 * fadeB;
       if (t.hair) l = 4 + 46 * t.sh ** 3;
-      oc.fillStyle = `hsla(${208 - 8 * t.sh},${88 - 30 * t.sh ** 3}%,${l}%,${a})`;
+      oc.fillStyle = `hsla(${TH_H - 8 * t.sh},${88 - 30 * t.sh ** 3}%,${l}%,${a})`;
       oc.strokeStyle = oc.fillStyle; oc.lineWidth = 0.6;
       oc.beginPath(); oc.moveTo(t.A.sx, t.A.sy); oc.lineTo(t.B.sx, t.B.sy); oc.lineTo(t.C.sx, t.C.sy); oc.closePath(); oc.fill(); oc.stroke();
     }
@@ -525,15 +537,15 @@
     for (const [ex, ey] of EYES) {
       oc.beginPath();
       for (let tt = 0; tt <= 24; tt++) { const u = -1 + (2 * (tt % 13)) / 12, up = tt <= 12; const x = ex + (up ? u : -u) * ERX * 0.95, h = Math.sqrt(Math.max(0, 1 - u * u)); const q = fp(x, ey + (up ? 1.1 : -0.75) * ERY * h * lid, 0.01); tt ? oc.lineTo(q[0], q[1]) : oc.moveTo(q[0], q[1]); }
-      oc.closePath(); oc.fillStyle = 'rgba(4,14,34,0.9)'; oc.fill();
-      if (lid > 0.3) { const q = fp(ex + look.x * 0.03, ey + look.y * 0.01, 0.02), r = R * 0.028 * q[2]; const g = oc.createRadialGradient(q[0], q[1], 0, q[0], q[1], r * 1.6); g.addColorStop(0, alert || speaking ? 'rgba(230,248,255,1)' : 'rgba(150,215,255,0.95)'); g.addColorStop(0.5, 'rgba(70,160,255,0.6)'); g.addColorStop(1, 'rgba(40,110,230,0)'); oc.fillStyle = g; oc.beginPath(); oc.arc(q[0], q[1], r * 1.6, 0, Math.PI * 2); oc.fill(); }
+      oc.closePath(); oc.fillStyle = `rgba(${C(4,14,34)},0.9)`; oc.fill();
+      if (lid > 0.3) { const q = fp(ex + look.x * 0.03, ey + look.y * 0.01, 0.02), r = R * 0.028 * q[2]; const g = oc.createRadialGradient(q[0], q[1], 0, q[0], q[1], r * 1.6); g.addColorStop(0, alert || speaking ? `rgba(${C(230,248,255)},1)` : `rgba(${C(150,215,255)},0.95)`); g.addColorStop(0.5, `rgba(${C(70,160,255)},0.6)`); g.addColorStop(1, `rgba(${C(40,110,230)},0)`); oc.fillStyle = g; oc.beginPath(); oc.arc(q[0], q[1], r * 1.6, 0, Math.PI * 2); oc.fill(); }
     }
     // Mund
     const mouth = []; for (let tt = 0; tt <= 10; tt++) { const x = -MW + (2 * MW * tt) / 10, p = frontPt(x, MY - openS * 0.05); const x1 = p.x * cyw + p.z * syw, z1 = -p.x * syw + p.z * cyw, y1 = p.y * cp - z1 * sp, z2 = p.y * sp + z1 * cp, k = FF / (FF - z2); mouth.push([cx + x1 * RR * k, cy + bob - y1 * RR * k]); }
-    oc.strokeStyle = 'rgba(10,30,70,0.85)'; oc.lineWidth = Math.max(1.5, R / 90) + openS * R * 0.06; oc.lineCap = 'round';
+    oc.strokeStyle = `rgba(${C(10,30,70)},0.85)`; oc.lineWidth = Math.max(1.5, R / 90) + openS * R * 0.06; oc.lineCap = 'round';
     oc.beginPath(); mouth.forEach((q, i) => (i ? oc.lineTo(q[0], q[1]) : oc.moveTo(q[0], q[1]))); oc.stroke();
     // Scanlinien
-    oc.globalCompositeOperation = 'destination-out'; oc.fillStyle = 'rgba(0,0,0,0.28)';
+    oc.globalCompositeOperation = 'destination-out'; oc.fillStyle = `rgba(${C(0,0,0)},0.28)`;
     const sl = Math.max(2, R / 70);
     for (let yy = (now * 0.03) % (sl * 2); yy < Hh; yy += sl * 2) oc.fillRect(0, yy, W, sl * 0.8);
     oc.globalCompositeOperation = 'source-over';
@@ -562,5 +574,5 @@
   window.addEventListener('pointermove', onPointer, { passive: true });
   window.addEventListener('pointerdown', onPointer, { passive: true });
 
-  MJ.Face = { setMode: (m) => { mode = m === 'mesh' || m === 'holo' || m === 'pts' ? m : 'dots'; }, svg, refresh, setFemale: (b) => { b = !!b; if (b !== F) { F = b; P = null; G = null; H = null; PK = null; } }, word: () => { pulse = Math.min(0.6, pulse + 0.45); } };
+  MJ.Face = { setTheme: (rgb) => { if (Array.isArray(rgb) && rgb.length === 3) { TH = rgb.slice(); TH_H = hueOf(TH); makeSprites(); } }, setMode: (m) => { mode = m === 'mesh' || m === 'holo' || m === 'pts' ? m : 'dots'; }, svg, refresh, setFemale: (b) => { b = !!b; if (b !== F) { F = b; P = null; G = null; H = null; PK = null; } }, word: () => { pulse = Math.min(0.6, pulse + 0.45); } };
 })();

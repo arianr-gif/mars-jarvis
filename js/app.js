@@ -619,6 +619,18 @@
   $('#setAvatar').addEventListener('change', (e) => { setS({ avatar: e.target.value }); mountAvatar(); markAvatar(); });
   document.querySelectorAll('#avatarPick .ap').forEach((b) => b.addEventListener('click', () => { const sel = $('#setAvatar'); sel.value = b.dataset.av; sel.dispatchEvent(new Event('change')); }));
   markAvatar();
+  /* Farbpalette für ganz Jarvis */
+  const THEMES = {blau:[109,184,255],gold:[255,190,90],gruen:[90,255,150],lila:[190,130,255],eis:[205,240,255],rot:[255,95,105],tuerkis:[80,240,225]};
+  function applyTheme() {
+    const t = THEMES[S().theme] ? S().theme : 'blau';
+    document.body.dataset.theme = t;
+    if (MJ.Face && MJ.Face.setTheme) MJ.Face.setTheme(THEMES[t]);
+    document.querySelectorAll('#themePick .tp').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.theme === t)));
+    const mc = document.querySelector('meta[name=theme-color]'); if (mc) mc.content = '#040405';
+  }
+  document.querySelectorAll('#themePick .tp').forEach((b) => b.addEventListener('click', () => { setS({ theme: b.dataset.theme }); applyTheme(); }));
+  applyTheme();
+  Memory.on(() => { if ((document.body.dataset.theme || 'blau') !== (THEMES[S().theme] ? S().theme : 'blau')) applyTheme(); });
   const isBrave = !!navigator.brave;
   if (isBrave) {
     const w = $('#voiceSupport');
