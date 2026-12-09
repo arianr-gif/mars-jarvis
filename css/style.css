@@ -259,6 +259,33 @@ body[data-voice=awake] .vstate,body[data-voice=ptt] .vstate{color:var(--mars)}
 .modal-card h3{margin-bottom:14px}
 .modal-card textarea{min-height:160px}
 
+/* ---------- Start: Gesicht mittig, Infos unten links ---------- */
+.stage{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr) minmax(260px,340px);grid-template-rows:minmax(0,1fr) auto;grid-template-areas:"face face face" "bl cmd br";gap:18px;height:calc(100vh - 128px);min-height:540px}
+.stage-face{grid-area:face;display:grid;place-items:center;min-height:0}
+.stage-face .reactor{width:min(100%,calc(100vh - 330px),560px);min-width:240px}
+.stage-bl{grid-area:bl;align-self:end;padding:14px 18px;max-height:100%;overflow:hidden}
+.stage-bl #briefing{display:none}
+.stage-bl .mini li:nth-child(n+4){display:none}
+.stage-bl .mini{margin:0}
+.stage-bl .clock{font-size:clamp(32px,3.4vw,46px)}
+.stage-bl .date{font-size:13px;margin:4px 0 10px}
+.stage-bl h2{font-size:20px;margin-bottom:4px}
+.stage-bl p{font-size:15px;margin:0 0 10px}
+.stage-bl .ph{margin-top:12px}
+.stage-cmd{grid-area:cmd;align-self:end}
+.stage-br{grid-area:br;align-self:end;display:flex;flex-direction:column;gap:12px}
+.stage-br .stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.stage-br .stat{padding:8px 10px}
+.stage-br .stat span{font-size:11px}.stage-br .stat b{font-size:20px}
+.log-panel{max-height:20vh;overflow:hidden;padding:12px 14px}
+.log-panel .log li:nth-child(n+4){display:none}
+.top-actions #settingsBtn{order:99}
+@media (max-width:1024px){
+  .stage{height:auto;grid-template-columns:minmax(0,1fr);grid-template-areas:"face" "cmd" "bl" "br";min-height:0}
+  .stage-face .reactor{width:min(100%,300px)}
+  .stage-bl{max-height:none;align-self:stretch}
+}
+
 /* ---------- Responsiv: iPad hochkant → Symbolleiste ---------- */
 @media (max-width:1180px){
   .cols{grid-template-columns:repeat(2,minmax(0,1fr))} .cols .panel:last-child{grid-column:1/-1}

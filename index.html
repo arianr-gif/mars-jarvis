@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=7">
+<link rel="stylesheet" href="css/style.css?v=8">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body data-voice="idle">
@@ -54,9 +54,6 @@
       <button class="nav-btn" data-view="voice" title="Sprachkonsole">
         <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg><span>Sprachkonsole</span>
       </button>
-      <button class="nav-btn" data-view="settings" title="Einstellungen">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M21.2 12h-2.6M5.4 12H2.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8M18.5 18.5l-1.8-1.8M7.3 7.3 5.5 5.5"/></svg><span>Einstellungen</span>
-      </button>
     </nav>
 
     <div class="side-foot">
@@ -73,6 +70,9 @@
         <h1 id="viewTitle">Start</h1>
       </div>
       <div class="top-actions">
+        <button class="icon-btn" data-go="settings" id="settingsBtn" title="Einstellungen" aria-label="Einstellungen">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M21.2 12h-2.6M5.4 12H2.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8M18.5 18.5l-1.8-1.8M7.3 7.3 5.5 5.5"/></svg>
+        </button>
         <button class="persona-btn" id="personaBtn" type="button" title="Zwischen Jarvis und Stella wechseln">Jarvis</button>
         <div class="mic-ind" id="micInd"><span class="dot"></span><span id="micText">Mikrofon aus</span></div>
         <button class="icon-btn" id="listenBtn" aria-pressed="false" title="Aktivierungswort-Erkennung">
@@ -87,45 +87,41 @@
 
     <!-- ===== START ===== -->
     <section class="view" id="view-home" data-title="Start" data-sub="System online">
-      <div class="hero">
-        <div class="panel hud reactor-panel">
+      <div class="stage">
+        <div class="stage-face">
           <div class="reactor" id="reactorHome"></div>
         </div>
-        <div class="hero-side">
-          <div class="panel hud greet">
-            <div class="clock" id="clock">--:--</div>
-            <div class="date" id="dateLine"></div>
-            <h2 id="greeting">Guten Abend.</h2>
-            <p class="dim" id="briefing">Alle Systeme bereit.</p>
-          </div>
-          <form class="panel cmd" id="cmdFormHome" autocomplete="off">
-            <input id="cmdHome" type="text" enterkeyhint="send" placeholder="Befehl, z. B. „notiere Blockchain-Idee“" aria-label="Befehl eingeben">
-            <button class="icon-btn" type="button" data-ptt title="Gedrückt halten zum Sprechen">
-              <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
-            </button>
-            <button class="btn primary" type="submit">Ausführen</button>
-          </form>
-          <div class="stats">
-            <button class="stat panel" data-go="notes"><span>Notizen</span><b id="stNotes">0</b></button>
-            <button class="stat panel" data-go="tasks"><span>Offene Aufgaben</span><b id="stTasks">0</b></button>
-            <button class="stat panel" data-go="tasks"><span>Hohe Priorität</span><b id="stHigh" class="mars">0</b></button>
-            <button class="stat panel" data-go="memory"><span>Gedächtnis</span><b id="stDrive">Lokal</b></button>
-          </div>
-        </div>
-      </div>
 
-      <div class="cols">
-        <div class="panel">
-          <div class="ph"><h3>Letzte Notizen</h3><button class="link" data-go="notes">Alle</button></div>
+        <div class="stage-bl panel hud">
+          <div class="clock" id="clock">--:--</div>
+          <div class="date" id="dateLine"></div>
+          <h2 id="greeting">Guten Abend.</h2>
+          <p class="dim" id="briefing">Alle Systeme bereit.</p>
+          <div class="ph"><h3>Steht an</h3><button class="link" data-go="tasks">Alle</button></div>
+          <ul class="mini" id="homeTasks"></ul>
+          <div class="ph"><h3>Notizen</h3><button class="link" data-go="notes">Alle</button></div>
           <ul class="mini" id="homeNotes"></ul>
         </div>
-        <div class="panel">
-          <div class="ph"><h3>Wichtigste Aufgaben</h3><button class="link" data-go="tasks">Alle</button></div>
-          <ul class="mini" id="homeTasks"></ul>
-        </div>
-        <div class="panel">
-          <div class="ph"><h3>Befehlsprotokoll</h3><button class="link" data-go="voice">Konsole</button></div>
-          <ul class="log" id="homeLog"></ul>
+
+        <form class="panel cmd stage-cmd" id="cmdFormHome" autocomplete="off">
+          <input id="cmdHome" type="text" enterkeyhint="send" placeholder="Befehl, z. B. „notiere Blockchain-Idee“" aria-label="Befehl eingeben">
+          <button class="icon-btn" type="button" data-ptt title="Gedrückt halten zum Sprechen">
+            <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
+          </button>
+          <button class="btn primary" type="submit">Ausführen</button>
+        </form>
+
+        <div class="stage-br">
+          <div class="stats">
+            <button class="stat panel" data-go="notes"><span>Notizen</span><b id="stNotes">0</b></button>
+            <button class="stat panel" data-go="tasks"><span>Offen</span><b id="stTasks">0</b></button>
+            <button class="stat panel" data-go="tasks"><span>Wichtig</span><b id="stHigh" class="mars">0</b></button>
+            <button class="stat panel" data-go="memory"><span>Gedächtnis</span><b id="stDrive">Lokal</b></button>
+          </div>
+          <div class="panel log-panel">
+            <div class="ph"><h3>Protokoll</h3><button class="link" data-go="voice">Konsole</button></div>
+            <ul class="log" id="homeLog"></ul>
+          </div>
         </div>
       </div>
     </section>
