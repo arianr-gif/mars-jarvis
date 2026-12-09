@@ -33,9 +33,9 @@
       <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
         <circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2.5 3"/>
         <circle cx="20" cy="20" r="11.5" fill="none" stroke="currentColor" stroke-width="2"/>
-        <circle cx="20" cy="20" r="5.5" fill="#ff6a3d"/>
+        <circle cx="20" cy="20" r="5.5" fill="#ffffff"/>
       </svg>
-      <div class="brand-text"><strong>MARS JARVIS</strong><span>Persönliches KI-OS · Phase 1</span></div>
+      <div class="brand-text"><strong>MARS JARVIS</strong><span>Persönliches KI-OS · Phase 2</span></div>
     </div>
 
     <nav class="nav">
@@ -274,6 +274,24 @@
           <p class="hint">Jarvis nutzt nur den Bereich <code>drive.file</code>: Er sieht ausschließlich Dateien, die er selbst angelegt hat.</p>
         </div>
 
+        <div class="panel hud">
+          <h3>KI-Gehirn</h3>
+          <p class="dim">Alles, was kein fester Befehl ist, beantwortet die KI – mit Jarvis’ Stimme, Satz für Satz.</p>
+          <label class="switch"><input type="checkbox" id="aiOn"><span>KI antwortet auf alles andere</span></label>
+          <label class="field">Anbieter
+            <select id="aiProvider"><option value="gemini">Google Gemini (kostenloser Schlüssel möglich)</option><option value="claude">Anthropic Claude</option></select>
+          </label>
+          <label class="field">API-Schlüssel (bleibt nur auf diesem Gerät)
+            <input id="aiKey" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Schlüssel hier einfügen">
+          </label>
+          <p class="hint">Schlüssel erstellen: <a id="aiGet" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a></p>
+          <label class="field">Modell (leer = Standard)<input id="aiModel" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+          <div class="row wrap">
+            <button class="btn primary" id="aiTest" type="button">Verbindung testen</button>
+            <button class="btn" id="aiForget" type="button">Schlüssel löschen</button>
+          </div>
+        </div>
+
         <div class="panel">
           <h3>Stimme</h3>
           <label class="field">Darstellung von Jarvis
@@ -289,7 +307,13 @@
               <option value="en-GB">English (UK)</option>
             </select>
           </label>
-          <label class="field">Stimme<select id="setVoice"></select></label>
+          <label class="field">Stimm-Engine
+            <select id="setEngine"><option value="device">Gerätestimme (kostenlos, auch offline)</option><option value="gemini">Gemini-Stimme (sehr natürlich, braucht Gemini-Schlüssel)</option></select>
+          </label>
+          <label class="field" id="gvWrap">Gemini-Stimme (männlich)
+            <select id="setGVoice"><option value="Charon">Charon – ruhig, sachlich</option><option value="Orus">Orus – fest, tief</option><option value="Alnilam">Alnilam – klar, bestimmt</option><option value="Fenrir">Fenrir – lebhaft</option></select>
+          </label>
+          <label class="field">Gerätestimme<select id="setVoice"></select></label>
           <label class="field">Tempo <output id="rateOut">1.0</output><input type="range" id="setRate" min="0.6" max="1.4" step="0.05"></label>
           <label class="field">Tonhöhe <output id="pitchOut">1.0</output><input type="range" id="setPitch" min="0.5" max="1.5" step="0.05"></label>
           <label class="switch"><input type="checkbox" id="setSpeak"><span>Gesprochene Antworten</span></label>
@@ -317,17 +341,18 @@
   </div>
 </div>
 
-<script src="js/config.js?v=7"></script>
-<script src="js/util.js?v=7"></script>
-<script src="js/auth.js?v=7"></script>
-<script src="js/drive.js?v=7"></script>
-<script src="js/memory.js?v=7"></script>
-<script src="js/notes.js?v=7"></script>
-<script src="js/tasks.js?v=7"></script>
-<script src="js/voice.js?v=7"></script>
-<script src="js/face.js?v=7"></script>
-<script src="js/commands.js?v=7"></script>
-<script src="js/ui.js?v=7"></script>
-<script src="js/app.js?v=7"></script>
+<script src="js/config.js?v=8"></script>
+<script src="js/util.js?v=8"></script>
+<script src="js/auth.js?v=8"></script>
+<script src="js/drive.js?v=8"></script>
+<script src="js/memory.js?v=8"></script>
+<script src="js/notes.js?v=8"></script>
+<script src="js/tasks.js?v=8"></script>
+<script src="js/voice.js?v=8"></script>
+<script src="js/ai.js?v=8"></script>
+<script src="js/face.js?v=8"></script>
+<script src="js/commands.js?v=8"></script>
+<script src="js/ui.js?v=8"></script>
+<script src="js/app.js?v=8"></script>
 </body>
 </html>

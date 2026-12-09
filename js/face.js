@@ -1,6 +1,6 @@
 /* Mars Jarvis – 3D-Punktgesicht
    Ein Gesicht aus ~2500 leuchtenden Punkten, perspektivisch in 3D gerendert (Canvas).
-   Dreht den Kopf leicht, folgt Finger/Maus, blinzelt, Augen werden beim Zuhören orange,
+   Dreht den Kopf leicht, folgt Finger/Maus, blinzelt, Augen werden beim Zuhören hellblau,
    Kiefer und Lippen bewegen sich beim Sprechen synchron zu den Wörtern. */
 (function () {
   const MJ = (window.MJ = window.MJ || {});
@@ -104,7 +104,7 @@
 
   function refresh() {
     if (!P) P = build();
-    if (!SPR) SPR = { c: sprite('95,228,255'), o: sprite('255,106,61'), w: sprite('220,250,255') };
+    if (!SPR) SPR = { c: sprite('109,184,255'), o: sprite('190,220,255'), w: sprite('240,248,255') };
     views.forEach((v) => v.ro && v.ro.disconnect());
     views = Array.from(document.querySelectorAll('.jf3 canvas')).map((cv) => {
       const v = { cv, ctx: cv.getContext('2d'), w: 0, h: 0, dpr: 1 };

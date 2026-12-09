@@ -2,7 +2,7 @@
 (function () {
   const MJ = window.MJ;
   const { $, $$, toast, modal, esc } = MJ.util;
-  const { Memory, Notes, Tasks, Voice, Auth, UI, Commands } = MJ;
+  const { Memory, Notes, Tasks, Voice, Auth, UI, Commands, AI } = MJ;
   const S = () => Memory.settings();
   const VIEWS = ['home', 'notes', 'tasks', 'memory', 'voice', 'settings'];
 
@@ -35,6 +35,8 @@
     const text = String(raw || '').trim();
     if (!text) return;
     const r = Commands.run(text);
+    if (r.unknown && AI.configured()) return askAI(text, source, r.lang);
+    if (r.unknown && !aiHinted) { aiHinted = true; r.reply += r.lang === 'en' ? ' Connect an AI in settings and I will answer anything.' : ' Verbinde unter Einstellungen eine KI, dann antworte ich auf alles.'; }
     Memory.addMemory('conversations', { role: 'user', text, source });
     Memory.addMemory('conversations', { role: 'jarvis', text: r.reply });
 
@@ -56,6 +58,41 @@
 
     // Bei Rückfragen („Was soll ich notieren?“) danach ohne Aktivierungswort weiterhören
     Voice.speak(r.reply, r.lang).then(() => { if (r.follow && Voice.isWake()) Voice.setAwake(12000); });
+  }
+
+  /* ---------- KI-Antwort (Streaming + satzweise sprechen) ---------- */
+  let aiHinted = false;
+  async function askAI(text, source, lang) {
+    Memory.addMemory('conversations', { role: 'user', text, source });
+    const tr = $('#transcript');
+    tr.classList.remove('interim');
+    const you = `<span class="you">„${esc(text)}“</span>`;
+    tr.innerHTML = you + '<span class="jr">…</span>';
+    clearTimeout(replyTimer);
+    Voice.setThinking(true);
+    const st = Voice.speakStream(lang);
+    let full = '', first = true;
+    try {
+      await AI.ask(text, (c) => {
+        if (st.cancelled()) { AI.abort(); return; }
+        if (first) { first = false; Voice.setThinking(false); }
+        full += c; st.add(c);
+        tr.innerHTML = you + `<span class="jr">${esc(full)}</span>`;
+      });
+      Voice.setThinking(false);
+      const onVoiceView = $('#view-voice').classList.contains('active');
+      if (!onVoiceView && full.trim()) toast(full.trim().slice(0, 220), { type: 'ok', ms: 6000 });
+      await st.end();
+      if (source === 'voice' && Voice.isWake() && !st.cancelled()) Voice.setAwake(12000); // Gespräch: ohne Aktivierungswort weiterreden
+    } catch (e) {
+      Voice.setThinking(false);
+      st.cancel();
+      full = e.message;
+      tr.innerHTML = you + `<span class="jr">${esc(full)}</span>`;
+      toast(full, { type: 'err', ms: 8000 });
+      Voice.speak(full, lang);
+    }
+    if (full.trim()) Memory.addMemory('conversations', { role: 'jarvis', text: full.trim() });
   }
 
   $('#cmdFormHome').addEventListener('submit', (e) => { e.preventDefault(); const i = $('#cmdHome'); execute(i.value); i.value = ''; });
@@ -251,8 +288,47 @@
     $('#setSpeak').checked = !!s.speak;
     $('#setAuto').checked = !!s.autoListen;
     $('#clientId').value = Auth.clientId();
+    fillAI();
     fillVoices();
   }
+  function fillAI() {
+    const s = S(), p = AI.provider();
+    $('#aiOn').checked = s.aiOn !== false;
+    $('#aiProvider').value = p;
+    $('#aiModel').value = s.aiModel || '';
+    $('#aiModel').placeholder = AI.PROVIDERS[p].model;
+    $('#aiKey').value = '';
+    $('#aiKey').placeholder = AI.getKey(p) ? '✓ Schlüssel gespeichert (zum Ändern neu einfügen)' : 'Schlüssel hier einfügen';
+    const a = $('#aiGet'); a.href = AI.PROVIDERS[p].link; a.textContent = AI.PROVIDERS[p].link.replace('https://', '');
+    $('#setEngine').value = s.voiceEngine === 'gemini' ? 'gemini' : 'device';
+    $('#setGVoice').value = s.geminiVoice || 'Charon';
+    $('#gvWrap').hidden = s.voiceEngine !== 'gemini';
+  }
+  $('#aiOn').addEventListener('change', (e) => setS({ aiOn: e.target.checked }));
+  $('#aiProvider').addEventListener('change', (e) => { setS({ aiProvider: e.target.value, aiModel: '' }); AI.reset(); fillAI(); });
+  $('#aiModel').addEventListener('change', (e) => setS({ aiModel: e.target.value.trim() }));
+  $('#aiKey').addEventListener('change', (e) => {
+    const k = e.target.value.trim();
+    if (!k) return;
+    AI.setKey(AI.provider(), k); fillAI(); toast('Schlüssel gespeichert – nur auf diesem Gerät.', { type: 'ok' });
+  });
+  $('#aiForget').addEventListener('click', () => { AI.setKey(AI.provider(), ''); AI.reset(); fillAI(); toast('Schlüssel von diesem Gerät gelöscht.'); });
+  $('#aiTest').addEventListener('click', async () => {
+    const k = $('#aiKey').value.trim();
+    if (k) AI.setKey(AI.provider(), k);
+    fillAI();
+    if (!AI.getKey()) { toast('Bitte zuerst den API-Schlüssel einfügen.', { type: 'err' }); return; }
+    const b = $('#aiTest'); b.disabled = true; b.textContent = 'Teste …';
+    try { await AI.test(); toast(`${AI.PROVIDERS[AI.provider()].name} ist verbunden. Frag Jarvis jetzt etwas!`, { type: 'ok', ms: 5000 }); }
+    catch (e) { toast(e.message, { type: 'err', ms: 8000 }); }
+    b.disabled = false; b.textContent = 'Verbindung testen';
+  });
+  $('#setEngine').addEventListener('change', (e) => {
+    setS({ voiceEngine: e.target.value }); fillAI();
+    if (e.target.value === 'gemini' && !AI.getKey('gemini')) toast('Für die Gemini-Stimme brauchst du einen Gemini-Schlüssel: Anbieter „Google Gemini“ wählen und Schlüssel einfügen.', { ms: 8000 });
+  });
+  $('#setGVoice').addEventListener('change', (e) => setS({ geminiVoice: e.target.value }));
+
   $('#setWake').addEventListener('change', (e) => {
     const w = e.target.value.trim().toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '');
     if (!w) { e.target.value = S().wakeWord; return; }
@@ -318,11 +394,11 @@
 
   // Verbindung wiederherstellen (Token aus dieser Sitzung) oder Hinweis zeigen
   const back = Auth.returnResult();
-  if (back && !back.ok) toast(back.msg, { type: 'err', ms: 7000 });
+  if (back && !back.ok && back.msg) toast(back.msg, { type: 'err', ms: 7000 });
   if (Auth.valid()) {
     Auth.ready.then(() => { UI.account(); UI.home(Memory.get()); });
     Memory.loadMemory()
-      .then(() => { syncMuteUI(); fillSettings(); mountAvatar(); if (back && back.ok) toast('Mit Google Drive verbunden. Gedächtnis geladen.', { type: 'ok' }); })
+      .then(() => { syncMuteUI(); fillSettings(); mountAvatar(); if (back && back.ok && !back.silent) toast('Mit Google Drive verbunden. Gedächtnis geladen.', { type: 'ok' }); })
       .catch((e) => toast(e.message, { type: 'err' }));
   } else UI.sync(Auth.state().wasConnected ? 'expired' : 'local');
 

@@ -21,7 +21,7 @@
 
   /* ---------- Zustand ---------- */
   function update() {
-    const s = speaking ? 'speaking' : ptt ? 'ptt' : Date.now() < awakeUntil ? 'awake' : rec && rec._role === 'wake' ? 'listening' : 'idle';
+    const s = speaking ? 'speaking' : thinking ? 'processing' : ptt ? 'ptt' : Date.now() < awakeUntil ? 'awake' : rec && rec._role === 'wake' ? 'listening' : 'idle';
     if (s !== state) { state = s; fire('state', s); }
   }
 
@@ -206,48 +206,204 @@
     return same.find((v) => fav.test(v.name)) || fam.find((v) => fav.test(v.name)) || same[0] || fam[0] || null;
   }
 
-  function speak(text, want) {
+  /* ---------- Sprechwarteschlange: satzweise, flüssig, unterbrechbar ---------- */
+  let Q = [], playing = false, waiters = [], gen = 0, curSrc = null, thinking = false, actx = null;
+  let ttsFailUntil = 0, ttsWarned = false, lastBoundary = 0;
+  const GEMINI_TTS = 'gemini-2.5-flash-preview-tts';
+  const useGemini = () => S().voiceEngine === 'gemini' && !!(MJ.AI && MJ.AI.getKey('gemini')) && Date.now() > ttsFailUntil;
+  const canSpeak = () => !!synth || (S().voiceEngine === 'gemini' && !!(MJ.AI && MJ.AI.getKey('gemini')));
+
+  function ctx() { if (!actx) { const A = window.AudioContext || window.webkitAudioContext; if (A) { try { actx = new A(); } catch (e) {} } } return actx; }
+
+  /* Markdown & Co. entfernen – nur Sprechbares bleibt */
+  function cleanSpeech(t) {
+    return String(t || '').replace(/```[\s\S]*?```/g, ' ').replace(/`([^`]*)`/g, '$1').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/https?:\/\/\S+/g, '').replace(/^\s*[-•*]\s+/gm, '').replace(/[*_~]+/g, '').replace(/[#>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  async function geminiAudio(text) {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_TTS}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': MJ.AI.getKey('gemini') },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text }] }],
+        generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: S().geminiVoice || 'Charon' } } } }
+      })
+    });
+    if (!res.ok) { const e = new Error('tts ' + res.status); e.status = res.status; throw e; }
+    const j = await res.json();
+    const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
+    const p = parts.find((x) => x.inlineData && x.inlineData.data);
+    if (!p) throw new Error('tts leer');
+    const bin = atob(p.inlineData.data);
+    const n = bin.length >> 1;
+    const c = ctx();
+    if (!c) throw new Error('kein Audio');
+    const buf = c.createBuffer(1, n, 24000); // Gemini liefert 16-Bit-PCM, 24 kHz, mono
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) { let v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (v & 0x8000) v -= 0x10000; ch[i] = v / 32768; }
+    return buf;
+  }
+
+  function playBuffer(buf) {
     return new Promise((resolve) => {
+      const c = ctx();
+      try { c.resume(); } catch (e) {}
+      const src = c.createBufferSource();
+      src.buffer = buf; src.connect(c.destination);
+      curSrc = src;
+      const t = setInterval(() => fire('word'), 170);
+      let done = false;
+      const fin = () => { if (done) return; done = true; clearInterval(t); if (curSrc === src) curSrc = null; resolve(); };
+      src.onended = fin;
+      setTimeout(fin, buf.duration * 1000 + 1500);
+      src.start();
+    });
+  }
+
+  function deviceSay(text, want) {
+    return new Promise((resolve) => {
+      if (!synth) return resolve();
       const s = S();
-      if (!synth || !text || !s.speak || s.muted) return resolve();
-      // Mikrofon pausieren, damit Jarvis sich nicht selbst hört
-      if (rec && rec._role === 'wake') { const r = rec; rec = null; try { r.abort(); } catch (e) {} }
-      synth.cancel();
       const u = new SpeechSynthesisUtterance(text);
       const v = pickVoice(want);
       if (v) { u.voice = v; u.lang = v.lang; } else u.lang = want === 'en' ? 'en-GB' : want === 'de' ? 'de-DE' : (s.lang || 'de-DE');
       u.rate = Number(s.rate) || 1;
       u.pitch = (Number(s.pitch) || 1) * (v && !isMale(v) && !s.voiceURI ? 0.78 : 1); // keine Männerstimme da → tiefer
-      speaking = true; update();
       let done = false;
-      const fin = () => {
-        if (done) return; done = true; speaking = false; update();
-        if (wakeOn && !ptt) setTimeout(() => { if (wakeOn && !rec && !speaking && !ptt) startRec('wake'); }, 350);
-        resolve();
-      };
+      const t = setInterval(() => { if (Date.now() - lastBoundary > 420) fire('word'); }, 180); // Lippen auch ohne Wortereignisse
+      const fin = () => { if (done) return; done = true; clearInterval(t); resolve(); };
       u.onend = fin; u.onerror = fin;
-      u.onboundary = () => fire('word');
+      u.onboundary = () => { lastBoundary = Date.now(); fire('word'); };
       setTimeout(fin, Math.min(40000, 2500 + text.length * 95)); // Sicherheitsnetz
-      setTimeout(() => synth.speak(u), 30);
+      setTimeout(() => synth.speak(u), 20);
     });
   }
-  function stopSpeaking() { if (synth) synth.cancel(); if (speaking) { speaking = false; update(); } }
 
-  /* iPad: Sprachausgabe muss einmal durch einen Tipp „entsperrt“ werden */
+  function noteTtsFail(e) {
+    ttsFailUntil = Date.now() + 90000; // kurz auf Gerätestimme ausweichen
+    if (!ttsWarned) {
+      ttsWarned = true;
+      fire('error', e && e.status === 429 ? 'Die Gemini-Stimme hat ihr Limit erreicht – Jarvis nimmt kurz die Gerätestimme.' : 'Die Gemini-Stimme ist gerade nicht erreichbar – Jarvis nimmt die Gerätestimme.');
+    }
+  }
+
+  async function playItem(it) {
+    if (it.audio) {
+      try { const buf = await it.audio; if (it.gen !== gen) return; await playBuffer(buf); return; }
+      catch (e) { if (it.gen !== gen) return; noteTtsFail(e); }
+    }
+    if (it.gen !== gen) return;
+    await deviceSay(it.text, it.want);
+  }
+
+  function flushWaiters() { const w = waiters; waiters = []; w.forEach((f) => f()); }
+  const idle = () => new Promise((res) => (!playing && !Q.length ? res() : waiters.push(res)));
+
+  async function pump() {
+    if (playing) return;
+    playing = true;
+    const my = gen;
+    if (rec && rec._role === 'wake') { const r = rec; rec = null; try { r.abort(); } catch (e) {} } // Mikrofon aus, damit Jarvis sich nicht selbst hört
+    speaking = true; update();
+    while (Q.length && my === gen) await playItem(Q.shift());
+    if (my !== gen) return; // inzwischen abgebrochen oder neu gestartet
+    playing = false; speaking = false; update();
+    if (wakeOn && !ptt) setTimeout(() => { if (wakeOn && !rec && !speaking && !ptt) startRec('wake'); }, 350);
+    flushWaiters();
+  }
+
+  function enqueue(text, want) {
+    const t = cleanSpeech(text);
+    if (!t) return;
+    const it = { text: t, want, gen };
+    if (useGemini()) { it.audio = geminiAudio(t); it.audio.catch(() => {}); } // schon während des Vorgängers vorladen
+    Q.push(it);
+    pump();
+  }
+
+  function cancelAll() {
+    gen++; Q = []; playing = false;
+    if (synth) synth.cancel();
+    if (curSrc) { try { curSrc.stop(); } catch (e) {} curSrc = null; }
+    if (speaking) { speaking = false; update(); }
+    flushWaiters();
+  }
+
+  /* Ganzen Text sprechen (ersetzt, was gerade läuft) */
+  function speak(text, want) {
+    const s = S();
+    if (!text || !s.speak || s.muted || !canSpeak()) return Promise.resolve();
+    cancelAll();
+    enqueue(text, want);
+    return idle();
+  }
+
+  /* Wo endet der erste sprechfertige Satz im Puffer? */
+  const ABBR = /(?:\b\d{1,2}|\bz\.\s?B|\bd\.\s?h|\bu\.\s?a|\bca|\bbzw|\busw|\betc|\bvgl|\bNr|\bDr|\bggf|\bSt|\bProf)\.$/i;
+  function findCut(buf, minLen) {
+    const re = /([.!?…]+["”»)]*|\n+)(?=\s)/g;
+    let m;
+    while ((m = re.exec(buf))) {
+      const end = m.index + m[0].length;
+      if (end < minLen) continue;
+      if (/^[.]/.test(m[0]) && ABBR.test(buf.slice(0, end))) continue;
+      return end;
+    }
+    if (buf.length > 220) {
+      let i = buf.lastIndexOf(', ', 200);
+      if (i < 60) i = buf.lastIndexOf(' ', 200);
+      if (i > 0) return i + 1;
+    }
+    return 0;
+  }
+
+  /* Antwort während des Entstehens sprechen: Sätze sofort, sobald sie fertig sind */
+  function speakStream(want) {
+    const s = S();
+    cancelAll();
+    const g = gen;
+    const off = !s.speak || s.muted || !canSpeak();
+    const minLen = useGemini() ? 70 : 18;
+    let buf = '';
+    const drain = (final) => {
+      for (;;) {
+        const cut = findCut(buf, minLen);
+        if (cut <= 0) break;
+        const piece = buf.slice(0, cut); buf = buf.slice(cut);
+        enqueue(piece, want);
+      }
+      if (final && buf.trim()) { enqueue(buf, want); buf = ''; }
+    };
+    return {
+      add(c) { if (off || g !== gen) return; buf += c; drain(false); },
+      end() { if (off || g !== gen) return Promise.resolve(); drain(true); return idle(); },
+      cancelled: () => g !== gen,
+      cancel() { if (g === gen) cancelAll(); }
+    };
+  }
+
+  function stopSpeaking() { cancelAll(); }
+  function setThinking(b) { thinking = !!b; update(); }
+
+  /* iPad: Sprachausgabe & Audio müssen einmal durch einen Tipp „entsperrt“ werden */
   let unlocked = false;
   function unlock() {
-    if (unlocked || !synth) return;
+    const c = ctx();
+    if (c) { try { c.resume(); } catch (e) {} }
+    if (unlocked) return;
     unlocked = true;
-    try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u); } catch (e) {}
+    if (synth) { try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u); } catch (e) {} }
+    if (c) { try { const b = c.createBuffer(1, 1, 22050), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); } catch (e) {} }
   }
 
   /* Sprache gewechselt → Erkennung neu starten */
   function restartIfListening() { if (wakeOn) { stopWake(); startWake(); } }
 
   MJ.Voice = {
-    supported: !!SR, ttsSupported: !!synth,
+    supported: !!SR, ttsSupported: !!synth, isSpeaking: () => speaking,
     startWake, stopWake, isWake: () => wakeOn, toggleWake: () => (wakeOn ? stopWake() : startWake(), wakeOn),
-    pttDown, pttUp, speak, stopSpeaking, voices, pickVoice, unlock, setAwake, restartIfListening,
+    pttDown, pttUp, isMale, speak, speakStream, setThinking, stopSpeaking, voices, pickVoice, unlock, setAwake, restartIfListening,
     state: () => state,
     on: (k, f) => L[k] && L[k].add(f)
   };

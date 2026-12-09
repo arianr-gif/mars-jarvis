@@ -19,7 +19,7 @@
     }).join('');
     return `<svg viewBox="0 0 400 400" role="img" aria-label="Jarvis-Statusanzeige">
       <defs>
-        <radialGradient id="${g}c" cx="50%" cy="45%" r="55%"><stop offset="0" stop-color="#ffffff"/><stop offset=".25" stop-color="#bff6ff"/><stop offset=".6" stop-color="#2bc8f0"/><stop offset="1" stop-color="#05324a"/></radialGradient>
+        <radialGradient id="${g}c" cx="50%" cy="45%" r="55%"><stop offset="0" stop-color="#ffffff"/><stop offset=".25" stop-color="#dbeaff"/><stop offset=".6" stop-color="#2b7fe0"/><stop offset="1" stop-color="#06224a"/></radialGradient>
         <radialGradient id="${g}g"><stop offset=".55" stop-color="#5fe4ff" stop-opacity=".55"/><stop offset="1" stop-color="#5fe4ff" stop-opacity="0"/></radialGradient>
         <radialGradient id="${g}h"><stop offset=".6" stop-color="#5fe4ff" stop-opacity="0"/><stop offset=".95" stop-color="#5fe4ff" stop-opacity=".12"/><stop offset="1" stop-color="#5fe4ff" stop-opacity="0"/></radialGradient>
       </defs>
@@ -31,15 +31,15 @@
       </g>
       <g class="r r2" fill="none">
         <circle cx="200" cy="200" r="158" stroke="#5fe4ff" stroke-opacity=".75" stroke-width="3" stroke-dasharray="70 18 12 18" stroke-linecap="round"/>
-        <circle class="acc" cx="200" cy="200" r="148" stroke="#ff6a3d" stroke-width="4" stroke-dasharray="40 192" stroke-linecap="round"/>
+        <circle class="acc" cx="200" cy="200" r="148" stroke="#ffffff" stroke-width="4" stroke-dasharray="40 192" stroke-linecap="round"/>
       </g>
       <g class="r r3" fill="none">
         <circle cx="200" cy="200" r="126" stroke="#5fe4ff" stroke-opacity=".28" stroke-width="18" stroke-dasharray="30 6"/>
-        <circle cx="200" cy="200" r="126" stroke="#bff6ff" stroke-opacity=".7" stroke-width="2" stroke-dasharray="30 6"/>
+        <circle cx="200" cy="200" r="126" stroke="#dbeaff" stroke-opacity=".7" stroke-width="2" stroke-dasharray="30 6"/>
       </g>
       <g class="r r4" fill="none">
         <circle cx="200" cy="200" r="100" stroke="#5fe4ff" stroke-opacity=".6" stroke-width="1.5" stroke-dasharray="3 5"/>
-        <circle class="acc" cx="200" cy="200" r="94" stroke="#ff6a3d" stroke-opacity=".9" stroke-width="3" stroke-dasharray="22 120 8 140" stroke-linecap="round"/>
+        <circle class="acc" cx="200" cy="200" r="94" stroke="#ffffff" stroke-opacity=".9" stroke-width="3" stroke-dasharray="22 120 8 140" stroke-linecap="round"/>
       </g>
       <circle class="core-glow" cx="200" cy="200" r="92" fill="url(#${g}g)"/>
       <circle class="core" cx="200" cy="200" r="66" fill="url(#${g}c)" stroke="#e8fbff" stroke-opacity=".6"/>
