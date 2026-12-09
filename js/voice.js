@@ -47,6 +47,10 @@
   }
   const stripWake = (text) => { const w = findWake(text); return w && w.start < 3 ? text.slice(w.end).replace(/^[\s,.:;!?-]+/, '') : text; };
 
+  function chime() {
+    if (S().chime === false) return;
+    try { const c = ctx(); if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(660, t); o.frequency.linearRampToValueAtTime(990, t + 0.12); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.12, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + 0.22); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.24); } catch (e) {}
+  }
   function setAwake(ms = 8000) {
     awakeUntil = Date.now() + ms;
     clearTimeout(awakeTimer);
@@ -117,6 +121,7 @@
     const w = findWake(text);
     if (w) {
       const rest = text.slice(w.end).replace(/^[\s,.:;!?-]+/, '').trim();
+      chime();
       if (rest) { clearAwake(); dispatch(rest, whoIs(w.word)); }
       else { setAwake(); fire('transcript', text, true); speak(S().lang.startsWith('en') ? 'Yes?' : 'Ja?'); }
     } else if (Date.now() < awakeUntil) {

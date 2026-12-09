@@ -189,6 +189,7 @@
     x.fillStyle = g; x.fillRect(0, 0, 32, 32); return c;
   }
   let SPR = null, F = false;
+  const OPT = { motion: 1, scan: true, follow: true };
   /* Farbpalette: alle Gesichtsfarben werden aus einer Grundfarbe abgeleitet (heller → Richtung Weiß, dunkler → Richtung Schwarz) */
   let TH = [109, 184, 255], TH_H = 208;
   const lum = (r, g, b) => (r + g + b) / 765;
@@ -233,7 +234,7 @@
     amp += (Math.min(tgt, 1.1) - amp) * (speaking ? 0.35 : 0.15);
     openS += ((speaking ? amp : alert ? 0.12 : 0) - openS) * 0.3;
     if (now - lastPointer > 2500 && now > nextDrift) {
-      lookT.x = alert ? 0 : (Math.random() * 2 - 1) * 0.6; lookT.y = alert ? 0 : (Math.random() * 2 - 1) * 0.35;
+      lookT.x = alert ? 0 : (Math.random() * 2 - 1) * 0.6 * Math.min(1, OPT.motion); lookT.y = alert ? 0 : (Math.random() * 2 - 1) * 0.35 * Math.min(1, OPT.motion);
       nextDrift = now + 1800 + Math.random() * 2800;
     }
     look.x += (lookT.x - look.x) * 0.06; look.y += (lookT.y - look.y) * 0.06;
@@ -249,7 +250,7 @@
     ctx.globalCompositeOperation = 'lighter';
     const speaking = st === 'speaking', alert = st === 'awake' || st === 'ptt';
     if (mode === 'holo') {
-      const sway = reduced ? 0 : Math.sin(now * 0.00045) * 0.12, yaw = (V.square ? -0.22 : 0) + sway + look.x * 0.25, pitch = -0.02 + look.y * 0.15;
+      const sway = reduced ? 0 : OPT.motion * Math.sin(now * 0.00045) * 0.12, yaw = (V.square ? -0.22 : 0) + sway + look.x * 0.25, pitch = -0.02 + look.y * 0.15;
       drawHolo(v, now, { cyw: Math.cos(yaw), syw: Math.sin(yaw), cp: Math.cos(pitch), sp: Math.sin(pitch), F: 3.2, speaking, alert });
       return;
     }
@@ -268,10 +269,10 @@
       }
     }
 
-    const sway = reduced ? 0 : Math.sin(now * 0.00045) * 0.18;
+    const sway = reduced ? 0 : OPT.motion * Math.sin(now * 0.00045) * 0.18;
     const yaw = (mode === 'mesh' ? sway * 0.8 : mode === 'pts' ? (V.square ? -0.2 : 0) + sway * 0.7 : sway) + look.x * 0.3, pitch = -0.04 + look.y * 0.2 + (reduced ? 0 : Math.sin(now * 0.0006) * 0.03);
     const cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), F = 3.2;
-    const scanY = 1.3 - (((now * 0.00035) % 1) * 2.6);
+    const scanY = OPT.scan ? 1.3 - (((now * 0.00035) % 1) * 2.6) : 99;
     const browOff = alert ? 0.025 : speaking ? 0.008 * Math.sin(now * 0.006) : 0;
     const dot = R * 0.0135;
 
@@ -551,7 +552,7 @@
     oc.globalCompositeOperation = 'source-over';
     // Auf die Bühne – mit gelegentlichen Bildstörungen (Streifen verrutschen)
     ctx.globalCompositeOperation = 'lighter';
-    const glitch = !reduced && (now % 3400 < 160 || (speaking && Math.random() < 0.04));
+    const glitch = !reduced && OPT.motion > 0 && (now % 3400 < 160 || (speaking && Math.random() < 0.04));
     const flick = 0.82 + 0.12 * Math.sin(now * 0.05) * (Math.random() < 0.1 ? 1 : 0.2);
     ctx.globalAlpha = flick;
     if (!glitch) ctx.drawImage(off, 0, 0, off.width, off.height, 0, 0, W, Hh);
@@ -566,6 +567,7 @@
   }
 
   function onPointer(e) {
+    if (!OPT.follow) return;
     const vw = window.innerWidth || 1, vh = window.innerHeight || 1;
     lookT.x = Math.max(-1, Math.min(1, (e.clientX / vw) * 2 - 1));
     lookT.y = -Math.max(-1, Math.min(1, (e.clientY / vh) * 2 - 1));
@@ -574,5 +576,5 @@
   window.addEventListener('pointermove', onPointer, { passive: true });
   window.addEventListener('pointerdown', onPointer, { passive: true });
 
-  MJ.Face = { setTheme: (rgb) => { if (Array.isArray(rgb) && rgb.length === 3) { TH = rgb.slice(); TH_H = hueOf(TH); makeSprites(); } }, setMode: (m) => { mode = m === 'mesh' || m === 'holo' || m === 'pts' ? m : 'dots'; }, svg, refresh, setFemale: (b) => { b = !!b; if (b !== F) { F = b; P = null; G = null; H = null; PK = null; } }, word: () => { pulse = Math.min(0.6, pulse + 0.45); } };
+  MJ.Face = { setOptions: (o) => { Object.assign(OPT, o || {}); if (!OPT.follow) { lookT.x = 0; lookT.y = 0; } if (isNaN(OPT.motion)) OPT.motion = 1; }, setTheme: (rgb) => { if (Array.isArray(rgb) && rgb.length === 3) { TH = rgb.slice(); TH_H = hueOf(TH); makeSprites(); } }, setMode: (m) => { mode = m === 'mesh' || m === 'holo' || m === 'pts' ? m : 'dots'; }, svg, refresh, setFemale: (b) => { b = !!b; if (b !== F) { F = b; P = null; G = null; H = null; PK = null; } }, word: () => { pulse = Math.min(0.6, pulse + 0.45); } };
 })();

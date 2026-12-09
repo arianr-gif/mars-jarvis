@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=13">
+<link rel="stylesheet" href="css/style.css?v=14">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body data-voice="idle">
@@ -70,6 +70,7 @@
         <h1 id="viewTitle">Start</h1>
       </div>
       <div class="top-actions">
+        <button class="timer-chip" id="timerChip" type="button" hidden title="Timer – klicken zum Stoppen"></button>
         <button class="icon-btn" data-go="settings" id="settingsBtn" title="Einstellungen" aria-label="Einstellungen">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M21.2 12h-2.6M5.4 12H2.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8M18.5 18.5l-1.8-1.8M7.3 7.3 5.5 5.5"/></svg>
         </button>
@@ -92,15 +93,16 @@
           <div class="reactor" id="reactorHome"></div>
         </div>
 
-        <div class="stage-bl panel hud">
-          <div class="clock" id="clock">--:--</div>
+        <div class="stage-bl panel hud" data-w="bl">
+          <div data-w="clock"><div class="clock" id="clock">--:--</div>
           <div class="date" id="dateLine"></div>
           <h2 id="greeting">Guten Abend.</h2>
-          <p class="dim" id="briefing">Alle Systeme bereit.</p>
-          <div class="ph"><h3>Steht an</h3><button class="link" data-go="tasks">Alle</button></div>
-          <ul class="mini" id="homeTasks"></ul>
-          <div class="ph"><h3>Notizen</h3><button class="link" data-go="notes">Alle</button></div>
-          <ul class="mini" id="homeNotes"></ul>
+          <p class="dim" id="briefing">Alle Systeme bereit.</p></div>
+          <div data-w="timers" id="homeTimers" hidden></div>
+          <div data-w="tasks"><div class="ph"><h3>Steht an</h3><button class="link" data-go="tasks">Alle</button></div>
+          <ul class="mini" id="homeTasks"></ul></div>
+          <div data-w="notes"><div class="ph"><h3>Notizen</h3><button class="link" data-go="notes">Alle</button></div>
+          <ul class="mini" id="homeNotes"></ul></div>
         </div>
 
         <form class="panel cmd stage-cmd" id="cmdFormHome" autocomplete="off">
@@ -112,13 +114,13 @@
         </form>
 
         <div class="stage-br">
-          <div class="stats">
+          <div class="stats" data-w="stats">
             <button class="stat panel" data-go="notes"><span>Notizen</span><b id="stNotes">0</b></button>
             <button class="stat panel" data-go="tasks"><span>Offen</span><b id="stTasks">0</b></button>
             <button class="stat panel" data-go="tasks"><span>Wichtig</span><b id="stHigh" class="mars">0</b></button>
             <button class="stat panel" data-go="memory"><span>Gedächtnis</span><b id="stDrive">Lokal</b></button>
           </div>
-          <div class="panel log-panel">
+          <div class="panel log-panel" data-w="log">
             <div class="ph"><h3>Protokoll</h3><button class="link" data-go="voice">Konsole</button></div>
             <ul class="log" id="homeLog"></ul>
           </div>
@@ -260,6 +262,7 @@
         <button class="stab" data-stab="look" role="tab">Jarvis & Aussehen</button>
         <button class="stab" data-stab="voice" role="tab">Stimme</button>
         <button class="stab" data-stab="ai" role="tab">KI-Gehirn</button>
+        <button class="stab" data-stab="cmds" role="tab">Befehle & Werkzeuge</button>
         <button class="stab" data-stab="pc" role="tab">PC & Apps</button>
         <button class="stab" data-stab="acct" role="tab">Konto & Daten</button>
       </div>
@@ -280,7 +283,13 @@
             <select id="setAvatar" hidden><option value="reactor">Jarvis-Kreis</option><option value="face">Punktgesicht</option><option value="holo">Hologramm</option><option value="pts">Punkte-Kopf</option><option value="mesh">Gitterkopf</option></select>
           </div>
           <div class="field">Farbpalette (ganz Jarvis)
-            <div class="theme-pick" id="themePick" role="radiogroup" aria-label="Farbpalette"><button type="button" class="tp" data-theme="blau" role="radio"><i><b style="background:#050507"></b><b style="background:#6db8ff"></b><b style="background:#2f7cf6"></b><b style="background:#cbbfff"></b></i>Schwarz & Blau</button><button type="button" class="tp" data-theme="gold" role="radio"><i><b style="background:#050507"></b><b style="background:#ffbe5a"></b><b style="background:#d8642a"></b><b style="background:#ffd7a8"></b></i>Gold & Rot</button><button type="button" class="tp" data-theme="gruen" role="radio"><i><b style="background:#050507"></b><b style="background:#5aff96"></b><b style="background:#15a852"></b><b style="background:#c4ffd8"></b></i>Matrix-Grün</button><button type="button" class="tp" data-theme="lila" role="radio"><i><b style="background:#050507"></b><b style="background:#be82ff"></b><b style="background:#8a3df0"></b><b style="background:#f0d9ff"></b></i>Neon-Lila</button><button type="button" class="tp" data-theme="eis" role="radio"><i><b style="background:#050507"></b><b style="background:#cdf0ff"></b><b style="background:#3fa9d6"></b><b style="background:#ffffff"></b></i>Eis-Weiß</button><button type="button" class="tp" data-theme="rot" role="radio"><i><b style="background:#050507"></b><b style="background:#ff5f69"></b><b style="background:#cf2436"></b><b style="background:#ffc7cc"></b></i>Rot-Alarm</button><button type="button" class="tp" data-theme="tuerkis" role="radio"><i><b style="background:#050507"></b><b style="background:#50f0e1"></b><b style="background:#119e94"></b><b style="background:#c8fff9"></b></i>Türkis</button></div>
+            <div class="theme-pick" id="themePick" role="radiogroup" aria-label="Farbpalette"><button type="button" class="tp" data-theme="eigen" role="radio"><i id="customSwatch"><b style="background:#050507"></b><b></b><b></b><b></b></i>Eigene Farben</button><button type="button" class="tp" data-theme="blau" role="radio"><i><b style="background:#050507"></b><b style="background:#6db8ff"></b><b style="background:#2f7cf6"></b><b style="background:#cbbfff"></b></i>Schwarz & Blau</button><button type="button" class="tp" data-theme="gold" role="radio"><i><b style="background:#050507"></b><b style="background:#ffbe5a"></b><b style="background:#d8642a"></b><b style="background:#ffd7a8"></b></i>Gold & Rot</button><button type="button" class="tp" data-theme="gruen" role="radio"><i><b style="background:#050507"></b><b style="background:#5aff96"></b><b style="background:#15a852"></b><b style="background:#c4ffd8"></b></i>Matrix-Grün</button><button type="button" class="tp" data-theme="lila" role="radio"><i><b style="background:#050507"></b><b style="background:#be82ff"></b><b style="background:#8a3df0"></b><b style="background:#f0d9ff"></b></i>Neon-Lila</button><button type="button" class="tp" data-theme="eis" role="radio"><i><b style="background:#050507"></b><b style="background:#cdf0ff"></b><b style="background:#3fa9d6"></b><b style="background:#ffffff"></b></i>Eis-Weiß</button><button type="button" class="tp" data-theme="rot" role="radio"><i><b style="background:#050507"></b><b style="background:#ff5f69"></b><b style="background:#cf2436"></b><b style="background:#ffc7cc"></b></i>Rot-Alarm</button><button type="button" class="tp" data-theme="tuerkis" role="radio"><i><b style="background:#050507"></b><b style="background:#50f0e1"></b><b style="background:#119e94"></b><b style="background:#c8fff9"></b></i>Türkis</button></div>
+          </div>
+          <div class="color-row" id="customColors" hidden>
+            <label class="cpick">Jarvis / Gesicht<input type="color" id="cFace" value="#6db8ff"></label>
+            <label class="cpick">Knöpfe & Akzente<input type="color" id="cAccent" value="#4da3ff"></label>
+            <label class="cpick">Infos & Überschriften<input type="color" id="cInfo" value="#cbbfff"></label>
+            <button class="btn" id="cReset" type="button">Zurücksetzen</button>
           </div>
         </div>
         <div class="panel">
@@ -296,6 +305,28 @@
             </select>
           </label>
           <label class="switch"><input type="checkbox" id="setAuto"><span>Zuhören beim ersten Antippen automatisch starten</span></label>
+          <label class="switch"><input type="checkbox" data-set="chime" data-def="1"><span>Signalton, wenn Jarvis sein Aktivierungswort hört</span></label>
+          <label class="field">Weiterreden ohne Aktivierungswort <output data-out="awakeSec">12 s</output><input type="range" data-set="awakeSec" data-num="1" data-def="12" min="0" max="30" step="1"></label>
+          <label class="switch"><input type="checkbox" data-set="greetOnStart"><span>Beim ersten Antippen mit Begrüßung starten</span></label>
+        </div>
+        <div class="panel">
+          <h3>Startseite</h3>
+          <label class="switch"><input type="checkbox" data-set="homeClock" data-def="1"><span>Uhr, Datum & Begrüßung</span></label>
+          <label class="switch"><input type="checkbox" data-set="homeTasks" data-def="1"><span>„Steht an“ (Aufgaben)</span></label>
+          <label class="switch"><input type="checkbox" data-set="homeNotes" data-def="1"><span>Notizen</span></label>
+          <label class="switch"><input type="checkbox" data-set="homeStats" data-def="1"><span>Zähler (Notizen, Aufgaben …)</span></label>
+          <label class="switch"><input type="checkbox" data-set="homeLog" data-def="1"><span>Befehlsprotokoll</span></label>
+          <label class="switch"><input type="checkbox" data-set="clockSec"><span>Uhr mit Sekunden</span></label>
+          <label class="switch"><input type="checkbox" data-set="clock12"><span>12-Stunden-Uhr (AM/PM)</span></label>
+        </div>
+        <div class="panel">
+          <h3>Gesicht-Effekte</h3>
+          <label class="field">Bewegung
+            <select data-set="faceMotion" data-def="1"><option value="1">Normal</option><option value="0.5">Ruhig</option><option value="1.6">Lebhaft</option><option value="0">Keine</option></select>
+          </label>
+          <label class="field">Größe <output data-out="faceSize">100 %</output><input type="range" data-set="faceSize" data-num="1" data-def="100" min="70" max="130" step="5"></label>
+          <label class="switch"><input type="checkbox" data-set="faceScan" data-def="1"><span>Scanlinie über dem Gesicht</span></label>
+          <label class="switch"><input type="checkbox" data-set="faceFollow" data-def="1"><span>Blick folgt Maus / Finger</span></label>
         </div>
       </div>
 
@@ -324,6 +355,20 @@
       </div>
 
       <div class="set-grid" data-stab-panel="ai">
+        <div class="panel" style="order:2">
+          <h3>Antwort-Stil</h3>
+          <label class="field">Dein Name (wie Jarvis dich nennt)<input type="text" data-set="userName" placeholder="leer = Name vom Google-Konto" autocomplete="off"></label>
+          <label class="field">Anrede
+            <select data-set="address" data-def="sir"><option value="sir">„Sir“ ab und zu</option><option value="name">Mit deinem Namen</option><option value="du">Locker, ohne Anrede</option></select>
+          </label>
+          <label class="field">Antwortlänge
+            <select data-set="replyLen" data-def="normal"><option value="kurz">Kurz (1–2 Sätze)</option><option value="normal">Normal (2–4 Sätze)</option><option value="lang">Ausführlich</option></select>
+          </label>
+          <label class="field">Humor
+            <select data-set="humor" data-def="normal"><option value="wenig">Sachlich</option><option value="normal">Trocken-witzig</option><option value="viel">Sehr witzig</option></select>
+          </label>
+          <label class="switch"><input type="checkbox" data-set="agentOn" data-def="1"><span>Bildschirm-Aufgaben an JARVIS X geben (wenn er läuft)</span></label>
+        </div>
         <div class="panel hud">
           <h3>KI-Gehirn</h3>
           <p class="dim">Alles, was kein fester Befehl ist, beantwortet die KI – mit Jarvis’ Stimme, Satz für Satz. Ist ein Anbieter am Limit, springt Jarvis automatisch zum nächsten.</p>
@@ -341,6 +386,45 @@
           </div>
           <details class="more"><summary>Erweitert</summary>
             <label class="field">Modell (leer = Standard)<input id="aiModel" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+          </details>
+        </div>
+      </div>
+
+      <div class="set-grid" data-stab-panel="cmds">
+        <div class="panel hud">
+          <h3>Eigene Befehle</h3>
+          <p class="dim">Bestimme selbst, worauf Jarvis reagiert – und was er dann tut.</p>
+          <ul class="cc-list" id="ccList"></ul>
+          <div class="cc-form">
+            <label class="field">Wenn ich sage …<input id="ccTrigger" type="text" placeholder="z. B. „Gaming-Modus“" autocomplete="off"></label>
+            <label class="field">… dann
+              <select id="ccType"><option value="say">antworte mit</option><option value="web">öffne Webseite</option><option value="app">öffne Programm am PC</option><option value="note">speichere Notiz</option><option value="chain">führe mehrere Befehle aus</option></select>
+            </label>
+            <label class="field" id="ccValueLbl">Antwort<input id="ccValue" type="text" placeholder="z. B. „Gaming-Modus aktiviert, Sir.“" autocomplete="off"></label>
+            <label class="switch"><input type="checkbox" id="ccContains"><span>Auch reagieren, wenn der Satz das nur enthält</span></label>
+            <button class="btn primary" id="ccAdd" type="button">Befehl hinzufügen</button>
+          </div>
+          <p class="hint">Mehrere Befehle mit Semikolon trennen, z. B.: „öffne Steam; spiel Musik von Ado; Timer 2 Stunden für Zocken“.</p>
+        </div>
+        <div class="panel">
+          <h3>Werkzeuge</h3>
+          <label class="field">Stadt fürs Wetter<input type="text" data-set="weatherCity" data-def="Schweinfurt" autocomplete="off"></label>
+          <label class="field">Lautstärke von Timer & Wecker <output data-out="alarmVol">100 %</output><input type="range" data-set="alarmVol" data-num="1" data-def="1" min="0.2" max="1.5" step="0.1"></label>
+          <label class="switch"><input type="checkbox" data-set="notify" data-def="1"><span>Mitteilung am Bildschirm, wenn ein Timer abläuft</span></label>
+          <button class="btn" id="notifyBtn" type="button">Mitteilungen erlauben</button>
+          <p class="hint" id="timerInfo"></p>
+          <button class="btn" id="timerClear" type="button">Alle Timer löschen</button>
+        </div>
+        <div class="panel">
+          <h3>Was Jarvis kann</h3>
+          <details class="more" open><summary>Beispiele</summary>
+            <p class="hint"><b>Timer & Erinnerung:</b> „Stell einen Timer auf 10 Minuten für Pizza“, „Erinnere mich in 20 Minuten an Hausaufgaben“, „Weck mich um 6:30“, „Wie lange noch?“, „Stopp“.</p>
+            <p class="hint"><b>Wetter:</b> „Wie ist das Wetter?“, „Wetter morgen in Berlin“, „Brauche ich einen Regenschirm?“</p>
+            <p class="hint"><b>Rechnen:</b> „Was ist 17 mal 23?“, „Rechne 15 Prozent von 80“, „Wurzel aus 144“.</p>
+            <p class="hint"><b>Einkaufsliste:</b> „Setz Milch und Eier auf die Einkaufsliste“, „Was steht auf der Einkaufsliste?“, „Leere die Einkaufsliste“.</p>
+            <p class="hint"><b>Notizen & Aufgaben:</b> „Notiere …“, „Neue wichtige Aufgabe …“, „Was steht an?“, „Erledige …“.</p>
+            <p class="hint"><b>Suchen:</b> „Google nach …“, „Wikipedia Mond“. <b>Spaß:</b> „Erzähl einen Witz“, „Wirf eine Münze“, „Würfel“, „Zufallszahl zwischen 1 und 50“, „Wie viele Tage bis Weihnachten?“</p>
+            <p class="hint"><b>Jarvis selbst:</b> „Wiederhole das“, „Sprich langsamer“, „Farbe grün“, „Gesicht Hologramm“, „Wechsle zu Stella“, „Stumm“.</p>
           </details>
         </div>
       </div>
@@ -411,20 +495,21 @@
   </div>
 </div>
 
-<script src="js/config.js?v=33"></script>
-<script src="js/util.js?v=33"></script>
-<script src="js/auth.js?v=33"></script>
-<script src="js/drive.js?v=33"></script>
-<script src="js/memory.js?v=33"></script>
-<script src="js/notes.js?v=33"></script>
-<script src="js/tasks.js?v=33"></script>
-<script src="js/voice.js?v=33"></script>
-<script src="js/ai.js?v=33"></script>
-<script src="js/helper.js?v=33"></script>
-<script src="js/agent.js?v=33"></script>
-<script src="js/face.js?v=33"></script>
-<script src="js/commands.js?v=33"></script>
-<script src="js/ui.js?v=33"></script>
-<script src="js/app.js?v=33"></script>
+<script src="js/config.js?v=34"></script>
+<script src="js/util.js?v=34"></script>
+<script src="js/auth.js?v=34"></script>
+<script src="js/drive.js?v=34"></script>
+<script src="js/memory.js?v=34"></script>
+<script src="js/notes.js?v=34"></script>
+<script src="js/tasks.js?v=34"></script>
+<script src="js/voice.js?v=34"></script>
+<script src="js/ai.js?v=34"></script>
+<script src="js/helper.js?v=34"></script>
+<script src="js/agent.js?v=34"></script>
+<script src="js/tools.js?v=34"></script>
+<script src="js/face.js?v=34"></script>
+<script src="js/commands.js?v=34"></script>
+<script src="js/ui.js?v=34"></script>
+<script src="js/app.js?v=34"></script>
 </body>
 </html>

@@ -46,6 +46,68 @@
   const PL = () => (en() ? { high: 'high', medium: 'medium', low: 'low' } : { high: 'hoher', medium: 'mittlerer', low: 'niedriger' });
   const list3 = (arr) => arr.slice(0, 3).map((s, i) => `${i + 1}. ${s}`).join('. ');
 
+  /* ---------- Zahlen in Worten & Dauer ---------- */
+  const WN = { ein: 1, eine: 1, einen: 1, einer: 1, eins: 1, zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, elf: 11, zwölf: 12, fünfzehn: 15, zwanzig: 20, dreißig: 30, vierzig: 40, fünfzig: 50, sechzig: 60, neunzig: 90, hundert: 100, halbe: 0.5, halben: 0.5, anderthalb: 1.5, eineinhalb: 1.5, a: 1, an: 1, one: 1, two: 2, three: 3, five: 5, ten: 10, fifteen: 15, twenty: 20, thirty: 30 };
+  const toNum = (w) => { w = String(w || '').toLowerCase().replace(',', '.'); return /^\d+(\.\d+)?$/.test(w) ? Number(w) : WN[w] != null ? WN[w] : NaN; };
+  const UNIT = (u) => (/^(sek|sec|s$)/i.test(u) ? 1 : /^(std|stunde|hour|h$)/i.test(u) ? 3600 : 60);
+  function durationOf(numW, unitW, extra) {
+    let n = toNum(numW); if (isNaN(n)) return 0;
+    let secs = n * UNIT(unitW);
+    if (extra && /halb|half/i.test(extra)) secs += UNIT(unitW) / 2;
+    return Math.round(secs);
+  }
+  const fmtDur = (s) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return [h && `${h} ${h === 1 ? 'Stunde' : 'Stunden'}`, m && `${m} ${m === 1 ? 'Minute' : 'Minuten'}`, x && !h && `${x} ${x === 1 ? 'Sekunde' : 'Sekunden'}`].filter(Boolean).join(' und ') || '0 Sekunden'; };
+
+  /* Rechnen: sicherer kleiner Parser (+ − × ÷ ^ Klammern, Wurzel, Prozent) */
+  function calc(expr) {
+    let e = ' ' + expr.toLowerCase() + ' ';
+    e = e.replace(/(\d+(?:[.,]\d+)?)\s*prozent von\s*(\d+(?:[.,]\d+)?)/g, '($1/100*$2)').replace(/(\d+(?:[.,]\d+)?)\s*% von\s*(\d+(?:[.,]\d+)?)/g, '($1/100*$2)');
+    e = e.replace(/(?:quadrat)?wurzel (?:aus |von )?(\d+(?:[.,]\d+)?)/g, 'sqrt($1)').replace(/(\d+(?:[.,]\d+)?) zum quadrat/g, '($1^2)').replace(/(\d+(?:[.,]\d+)?) hoch (\d+)/g, '($1^$2)');
+    e = e.replace(/ plus | und /g, '+').replace(/ minus | weniger /g, '-').replace(/ mal | x | times /g, '*').replace(/ geteilt durch | durch | geteilt | divided by /g, '/').replace(/×/g, '*').replace(/÷/g, '/');
+    e = e.replace(/(\d),(\d)/g, '$1.$2').replace(/\s+/g, '');
+    if (!/^[\d+\-*/^().sqrt]+$/.test(e) || !/\d/.test(e)) return null;
+    let i = 0;
+    const peek = () => e[i], num = () => { const m = e.slice(i).match(/^\d+(?:\.\d+)?/); if (!m) throw 0; i += m[0].length; return Number(m[0]); };
+    const atom = () => { if (e.startsWith('sqrt(', i)) { i += 5; const v = add(); if (e[i++] !== ')') throw 0; return Math.sqrt(v); } if (peek() === '(') { i++; const v = add(); if (e[i++] !== ')') throw 0; return v; } if (peek() === '-') { i++; return -atom(); } return num(); };
+    const pow = () => { let b = atom(); while (peek() === '^') { i++; b = Math.pow(b, atom()); } return b; };
+    const mul = () => { let v = pow(); while (peek() === '*' || peek() === '/') { const o = e[i++], r = pow(); v = o === '*' ? v * r : v / r; } return v; };
+    const add = () => { let v = mul(); while (peek() === '+' || peek() === '-') { const o = e[i++], r = mul(); v = o === '+' ? v + r : v - r; } return v; };
+    try { const v = add(); if (i !== e.length || !isFinite(v)) return null; return Math.round(v * 1e6) / 1e6; } catch (x) { return null; }
+  }
+  const sayNum = (v) => String(v).replace('.', ',');
+
+  /* Tage bis … */
+  function daysUntil(what) {
+    const now = new Date(), y = now.getFullYear(), w = what.toLowerCase();
+    const MAP = { weihnachten: [11, 24], heiligabend: [11, 24], silvester: [11, 31], neujahr: [0, 1], 'neues jahr': [0, 1], halloween: [9, 31], valentinstag: [1, 14] };
+    let d = null;
+    for (const k in MAP) if (w.includes(k)) { d = new Date(y, MAP[k][0], MAP[k][1]); if (d < new Date(y, now.getMonth(), now.getDate())) d = new Date(y + 1, MAP[k][0], MAP[k][1]); }
+    const m = w.match(/(\d{1,2})\.\s?(\d{1,2})\.?(?:\s?(\d{4}))?/);
+    if (!d && m) { d = new Date(m[3] ? +m[3] : y, +m[2] - 1, +m[1]); if (!m[3] && d < now) d.setFullYear(y + 1); }
+    if (!d) return null;
+    return Math.round((d - new Date(y, now.getMonth(), now.getDate())) / 86400000);
+  }
+
+  const JOKES = ['Warum können Geister so schlecht lügen? Weil man durch sie hindurchsieht.', 'Treffen sich zwei Magneten. Sagt der eine: Was soll ich heute bloß anziehen?', 'Was macht ein Pirat am Computer? Er drückt die Enter-Taste.', 'Ich wollte einen Witz über Zeitreisen erzählen. Aber euch hat er nicht gefallen.', 'Warum ist der Mathematiker traurig? Er hat zu viele Probleme.', 'Was sagt ein Bit zum anderen? Wir sehen uns im Bus.', 'Warum nehmen Programmierer ihre Brille ab? Weil sie nicht C sharp sehen können.'];
+
+  /* ---------- Einkaufsliste (als Aufgaben mit 🛒) ---------- */
+  const SHOP = '🛒 ';
+  const shopItems = () => MJ.Tasks.open().filter((t) => String(t.title || '').startsWith(SHOP));
+  function shopAdd(raw) {
+    const items = clean(raw).split(/\s*(?:,|\bund\b|\bsowie\b)\s*/i).map((x) => cap(clean(x))).filter(Boolean);
+    if (!items.length) return { reply: T('Was soll auf die Einkaufsliste?', 'What should I add?') };
+    items.forEach((it) => MJ.Tasks.add ? MJ.Tasks.add(SHOP + it, 'low') : MJ.Tasks.create(SHOP + it, 'low'));
+    return { reply: T(`${items.join(', ')} ${items.length === 1 ? 'steht' : 'stehen'} auf der Einkaufsliste.`, `Added ${items.join(', ')} to the shopping list.`) };
+  }
+  function shopList() {
+    const it = shopItems().map((t) => t.title.slice(SHOP.length));
+    return { reply: it.length ? T(`Auf der Einkaufsliste: ${it.join(', ')}.`, `On the list: ${it.join(', ')}.`) : T('Die Einkaufsliste ist leer.', 'The shopping list is empty.') };
+  }
+  function shopClear() {
+    const it = shopItems(); it.forEach((t) => MJ.Tasks.complete ? MJ.Tasks.complete(t.id) : null);
+    return { reply: it.length ? T(`Einkaufsliste geleert, ${it.length} ${it.length === 1 ? 'Eintrag' : 'Einträge'} abgehakt.`, 'Shopping list cleared.') : T('Die Einkaufsliste war schon leer.', 'It was already empty.') };
+  }
+
   /* ---------- Aktionen ---------- */
   function addNote(text) {
     const t = cap(clean(text));
@@ -138,6 +200,45 @@
     [rx('^(?:hallo|hi|hey|servus|moin|guten (?:morgen|tag|abend)|hello|good (?:morning|afternoon|evening))$'), () => ({ reply: T(`${greet()}${name() ? ', ' + name() : ''}. Wie kann ich helfen?`, `${greetEn()}${name() ? ', ' + name() : ''}. How can I help?`) })],
     [rx('(?:wer|was) bist du|who are you'), () => ({ reply: T('Ich bin Mars Jarvis, dein persönliches KI-Betriebssystem. Phase eins ist online.', 'I am Mars Jarvis, your personal AI operating system. Phase one is online.') })],
     [rx('^(?:danke|vielen dank|dankeschön|thanks|thank you)'), () => ({ reply: T('Gern geschehen.', 'You are welcome.') })],
+    // ---- Timer, Wecker, Erinnerungen ----
+    [rx('^(?:stell(?:e)?|setz(?:e)?|start(?:e)?|mach(?:e)?)(?: (?:mir|bitte|mal|einen|den|nen))* (?:timer|wecker|countdown|eieruhr)(?: (?:auf|für|von|über))? (\\S+)(?: (?:und )?(halb|einhalb))? (sekunden?|sek|minuten?|min|stunden?|std)(?:\\s+(?:für|namens|mit dem namen|wegen)\\s+(.+))?$'), (m) => { const s = durationOf(m[1], m[3], m[2]); return s ? { action: 'timer', secs: s, label: clean(m[4] || ''), reply: '' } : null; }],
+    [rx('^(?:timer|countdown)(?: auf| für)? (\\S+) (sekunden?|minuten?|stunden?|sek|min|std)(?:\\s+(?:für\\s+)?(.+))?$'), (m) => { const s = durationOf(m[1], m[2]); return s ? { action: 'timer', secs: s, label: clean(m[3] || ''), reply: '' } : null; }],
+    [rx('^(?:set (?:a )?timer (?:for )?)(\\S+) (seconds?|minutes?|hours?)(?: for (.+))?$'), (m) => { const s = durationOf(m[1], m[2]); return s ? { action: 'timer', secs: s, label: clean(m[3] || ''), reply: '' } : null; }],
+    [rx('^erinner(?:e)? mich in (\\S+)(?: (?:und )?(halb|einhalb))? (sekunden?|minuten?|stunden?|sek|min|std)(?: (?:an|daran,?|dass|zu))?\\s*(.*)$'), (m) => { const s = durationOf(m[1], m[3], m[2]); return s ? { action: 'timer', secs: s, label: clean(m[4] || ''), remind: true, reply: '' } : null; }],
+    [rx('^(?:weck(?:e)? mich|stell(?:e)? (?:mir )?(?:einen |den )?wecker|wecker)(?: (?:um|für|auf))? (\\d{1,2})(?:[:.](\\d{2}))?(?: uhr)?(?: (\\d{1,2}))?$'), (m) => { const h = +m[1], mi = +(m[2] || m[3] || 0); if (h > 23 || mi > 59) return null; return { action: 'alarm', h, mi, reply: '' }; }],
+    [rx('^(?:stopp?(?:e)?|beende|lösch(?:e)?|abbrechen|brich(?: den| alle)? .* ab|cancel|stop)(?: (?:den|die|alle|meine|the|all))? (?:timer|wecker|erinnerungen?|alarm|timers)(?: ab)?$'), () => ({ action: 'timer_stop', reply: '' })],
+    [rx('^(?:aus|stopp?|ruhe|ok(?:ay)?|danke)$'), () => (MJ.App && MJ.App.ringing && MJ.App.ringing() ? { action: 'timer_stop', reply: '' } : null)],
+    [rx('^(?:wie lange (?:noch|läuft (?:der|mein) timer(?: noch)?)|(?:welche|meine) (?:timer|wecker|erinnerungen)|timer status|how long (?:is )?left)$'), () => ({ action: 'timer_list', reply: '' })],
+    // ---- Wetter ----
+    [rx('^(?:wie (?:ist|wird)|was sagt|zeig(?:e)?(?: mir)?) (?:das |der )?wetter(?:bericht)?(?: (heute|morgen|übermorgen))?(?: (?:in|für) (.+?))?(?: (heute|morgen|übermorgen))?$'), (m) => ({ action: 'weather', day: m[1] || m[3] || 'heute', city: clean(m[2] || ''), reply: '' })],
+    [rx('^wetter(?: (heute|morgen))?(?: (?:in|für) (.+?))?(?: (heute|morgen))?$'), (m) => ({ action: 'weather', day: m[1] || m[3] || 'heute', city: clean(m[2] || ''), reply: '' })],
+    [rx('^(?:wird es|regnet es|schneit es|ist es) (?:heute |morgen )?(?:regnen|schneien|kalt|warm|sonnig)?(?: heute| morgen)?(?: in (.+))?$'), (m) => ({ action: 'weather', day: /morgen/.test(m[0]) ? 'morgen' : 'heute', city: clean(m[1] || ''), reply: '' })],
+    [rx('^(?:brauche ich|soll ich) (?:heute |morgen )?(?:einen |eine )?(?:regenschirm|jacke|schirm)(?: mitnehmen)?(?: heute| morgen)?$'), (m) => ({ action: 'weather', day: /morgen/.test(m[0]) ? 'morgen' : 'heute', city: '', reply: '' })],
+    [rx("^(?:what'?s|how is) the weather(?: (today|tomorrow))?(?: in (.+?))?$"), (m) => ({ action: 'weather', day: m[1] === 'tomorrow' ? 'morgen' : 'heute', city: clean(m[2] || ''), reply: '' })],
+    // ---- Rechnen ----
+    [rx('^(?:was (?:ist|sind|ergibt|macht)|wie ?viel (?:ist|sind|macht)|rechne(?: mal)?(?: aus)?|berechne|what is|calculate)\\s+(.+?)(?: aus)?$'), (m) => { const v = calc(m[1]); return v == null ? null : { reply: T(`${m[1].replace(/\*/g, ' mal ')} ergibt ${sayNum(v)}.`, `That is ${v}.`) }; }],
+    [rx('^(?:(?:quadrat)?wurzel (?:aus|von) \\d+(?:[.,]\\d+)?|\\d+(?:[.,]\\d+)? (?:hoch \\d+|zum quadrat|prozent von \\d+(?:[.,]\\d+)?))$'), (m) => { const v = calc(m[0]); return v == null ? null : { reply: `${sayNum(v)}.` }; }],
+    [rx('^([\\d(][\\d\\s+\\-*/^().,×÷x]*\\d\\)?)\\s*=?$'), (m) => { const v = calc(m[1]); return v == null ? null : { reply: `${sayNum(v)}.` }; }],
+    // ---- Tage bis ----
+    [rx('^wie ?viele? tage (?:sind es )?(?:noch )?bis (?:zu[mr]? )?(.+)$'), (m) => { const d = daysUntil(m[1]); return d == null ? null : { reply: d === 0 ? T(`${cap(m[1])} ist heute!`, 'That is today!') : T(`Noch ${d} ${d === 1 ? 'Tag' : 'Tage'} bis ${cap(m[1])}.`, `${d} days to go.`) }; }],
+    // ---- Zufall & Spaß ----
+    [rx('^(?:erzähl(?:e)?|sag)(?: mir)? (?:einen|nen|noch einen) witz$|^witz$|^tell me a joke$'), () => ({ reply: JOKES[Math.floor(Math.random() * JOKES.length)] })],
+    [rx('^(?:wirf|werf(?:e)?) (?:eine )?münze$|^kopf oder zahl$|^flip a coin$'), () => ({ reply: Math.random() < 0.5 ? T('Kopf.', 'Heads.') : T('Zahl.', 'Tails.') })],
+    [rx('^(?:würfel(?:e|n)?|wirf (?:einen )?würfel|roll (?:a )?die)$'), () => ({ reply: T(`Eine ${1 + Math.floor(Math.random() * 6)}.`, `You rolled a ${1 + Math.floor(Math.random() * 6)}.`) })],
+    [rx('^(?:nenn(?:e)? mir |gib mir )?(?:eine )?zufallszahl(?: (?:zwischen|von) (\\d+) (?:und|bis) (\\d+))?$'), (m) => { const a = +(m[1] || 1), b = +(m[2] || 100), lo = Math.min(a, b), hi = Math.max(a, b); return { reply: `${lo + Math.floor(Math.random() * (hi - lo + 1))}.` }; }],
+    // ---- Einkaufsliste ----
+    [rx('^(?:setz(?:e)?|schreib(?:e)?|pack(?:e)?|füg(?:e)?|tu|leg(?:e)?)(?: mir)? (.+?) (?:auf|zu|zur) (?:die |meine |der |meiner )?einkaufsliste(?: hinzu| drauf)?$'), (m) => shopAdd(m[1])],
+    [rx('^(?:einkaufsliste|einkaufen)\\s*[:,]?\\s+(.+)$'), (m) => shopAdd(m[1])],
+    [rx('^(?:was steht auf (?:der|meiner) einkaufsliste|(?:zeig(?:e)?|lies)(?: mir)? (?:die |meine )?einkaufsliste(?: vor)?|einkaufsliste)$'), () => shopList()],
+    [rx('^(?:lösch(?:e)?|leere?|räum(?:e)?)(?: die| meine)? einkaufsliste(?: leer| auf)?$|^einkaufsliste (?:leeren|löschen)$'), () => shopClear()],
+    // ---- Web-Suche ----
+    [rx('^(?:google(?: mal)?|such(?:e)?(?: mal)? (?:im internet|online|bei google|im netz) nach|google nach|search (?:the web |google )?for)\\s+(.+)$'), (m) => { const q = clean(m[1]).replace(/^nach\s+/i, ''); return { action: 'web', url: 'https://www.google.com/search?q=' + encodeURIComponent(q), reply: T(`Ich suche nach ${q}.`, `Searching for ${q}.`) }; }],
+    [rx('^(?:such(?:e)?|schau)(?: mal)? (?:auf|in der) wikipedia (?:nach )?(.+)$|^wikipedia (.+)$'), (m) => { const q = clean(m[1] || m[2]); return { action: 'web', url: 'https://de.wikipedia.org/wiki/Spezial:Suche?search=' + encodeURIComponent(q), reply: `Ich schaue auf Wikipedia nach ${q}.` }; }],
+    // ---- Jarvis selbst einstellen ----
+    [rx('^(?:wiederhole?(?: das)?|was hast du gesagt|sag das nochmal|noch ?mal|repeat(?: that)?)$'), () => ({ action: 'repeat', reply: '' })],
+    [rx('^(?:sprich|rede) (schneller|langsamer|normal)$|^(?:speak|talk) (faster|slower)$'), (m) => ({ action: 'rate', dir: /schneller|faster/.test(m[0]) ? 1 : /langsamer|slower/.test(m[0]) ? -1 : 0, reply: '' })],
+    [rx('^(?:(?:wechsle|änder(?:e)?|stell(?:e)?|setz(?:e)?)(?: die)? (?:farbe|farben|farbpalette|design)(?: auf| zu)?|farbe|design) (blau|gold|rot|grün|gruen|matrix|lila|neon|weiß|weiss|eis|türkis|tuerkis)$'), (m) => ({ action: 'theme', theme: m[1], reply: '' })],
+    [rx('^(?:(?:wechsle|änder(?:e)?|zeig(?:e)?|nimm)(?: das)? gesicht(?: auf| zu)?|gesicht) (kreis|ring|punkte?|punktgesicht|hologramm|holo|kopf|punkte-?kopf|gitter)$'), (m) => ({ action: 'avatar', avatar: m[1], reply: '' })],
     [rx('wie spät|uhrzeit|what time'), () => ({ reply: T(`Es ist ${new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr.`, `It is ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`) })],
     [rx('welche[rs]? (?:tag|datum)|den wievielten|what(?:\'s| is) (?:the )?date|what day'), () => ({ reply: T(`Heute ist ${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.`, `Today is ${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.`) })],
     [rx('^(?:status|systemstatus|bericht|lagebericht|wie geht(?:\'s| es dir)|how are you|report)$'), status],

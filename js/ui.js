@@ -64,12 +64,13 @@
   function greetWord() { const h = new Date().getHours(); return h < 5 ? 'Gute Nacht' : h < 11 ? 'Guten Morgen' : h < 18 ? 'Guten Tag' : 'Guten Abend'; }
   function clock() {
     const d = new Date();
-    $('#clock').textContent = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    const st = MJ.Memory.settings();
+    $('#clock').textContent = d.toLocaleTimeString(st.clock12 ? 'en-US' : 'de-DE', { hour: '2-digit', minute: '2-digit', ...(st.clockSec ? { second: '2-digit' } : {}), hour12: !!st.clock12 });
     $('#dateLine').textContent = d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   }
   function home(d) {
     const p = MJ.Auth.state().profile;
-    const name = p && (p.given || p.name);
+    const name = MJ.Memory.settings().userName || (p && (p.given || p.name));
     $('#greeting').textContent = `${greetWord()}${name ? ', ' + name : ''}.`;
     const open = MJ.Tasks.open(), hi = open.filter((t) => t.priority === 'high');
     $('#briefing').textContent = open.length

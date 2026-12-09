@@ -2,7 +2,7 @@
 (function () {
   const MJ = window.MJ;
   const { $, $$, toast, modal, esc } = MJ.util;
-  const { Memory, Notes, Tasks, Voice, Auth, UI, Commands, AI, Helper, Agent } = MJ;
+  const { Memory, Notes, Tasks, Voice, Auth, UI, Commands, AI, Helper, Agent, Tools } = MJ;
   const S = () => Memory.settings();
   const VIEWS = ['home', 'notes', 'tasks', 'memory', 'voice', 'settings'];
 
@@ -42,7 +42,7 @@
 
   /* ---------- Befehle ausführen (Sprache oder getippt) ---------- */
   let replyTimer = null;
-  function execute(raw, source = 'typed', who) {
+  function execute(raw, source = 'typed', who, noCustom) {
     const text = String(raw || '').trim();
     if (!text) return;
     // „Stella, …“ / „Jarvis, …“ schaltet die Persönlichkeit um
@@ -54,7 +54,19 @@
       $(yes ? '#modalOk' : '#modalCancel').click();
       return;
     }
+    const cc = noCustom ? null : matchCustom(text);
+    if (cc) return runCustom(cc, text, source);
     const r = Commands.run(text);
+    if (r.action === 'timer') { const t = Tools.add(r.secs, r.label, r.remind ? 'remind' : 'timer'); return say(text, source, r.remind ? `Okay, ich erinnere dich in ${fmtSecs(r.secs)}${r.label ? ' an ' + r.label : ''}.` : `Timer läuft: ${fmtSecs(r.secs)}${r.label ? ' für ' + r.label : ''}.`, r.lang); }
+    if (r.action === 'alarm') { Tools.alarmAt(r.h, r.mi); return say(text, source, `Wecker gestellt auf ${String(r.h).padStart(2, '0')}:${String(r.mi).padStart(2, '0')} Uhr. Lass Jarvis dafür geöffnet.`, r.lang); }
+    if (r.action === 'timer_stop') { const was = Tools.isRinging(); const n = Tools.clear(); return say(text, source, was ? 'Ausgeschaltet.' : n ? `${n} ${n === 1 ? 'Timer' : 'Timer'} gelöscht.` : 'Es läuft gerade kein Timer.', r.lang); }
+    if (r.action === 'timer_list') { const l = Tools.list(); return say(text, source, l.length ? l.map((t) => `${t.label || (t.kind === 'alarm' ? 'Wecker' : 'Timer')}: noch ${fmtSecs((t.end - Date.now()) / 1000)}`).join('. ') + '.' : 'Es läuft kein Timer.', r.lang); }
+    if (r.action === 'weather') return weatherFlow(text, source, r);
+    if (r.action === 'web') { const w = window.open(r.url, '_blank', 'noopener'); if (!w) toast(r.reply, { type: 'ok', action: { label: 'Öffnen', fn: () => window.open(r.url, '_blank', 'noopener') }, ms: 9000 }); return say(text, source, r.reply, r.lang); }
+    if (r.action === 'repeat') { return lastReply ? Voice.speak(lastReply, r.lang) : say(text, source, 'Ich habe noch nichts gesagt.', r.lang); }
+    if (r.action === 'rate') { const v = Math.max(0.6, Math.min(1.4, (Number(S().rate) || 1) + r.dir * 0.15)); setS({ rate: r.dir ? v : 1 }); return say(text, source, r.dir > 0 ? 'Ich spreche jetzt schneller.' : r.dir < 0 ? 'Ich spreche jetzt langsamer.' : 'Ich spreche wieder normal.', r.lang); }
+    if (r.action === 'theme') { const map = { blau: 'blau', gold: 'gold', rot: 'rot', grün: 'gruen', gruen: 'gruen', matrix: 'gruen', lila: 'lila', neon: 'lila', weiß: 'eis', weiss: 'eis', eis: 'eis', türkis: 'tuerkis', tuerkis: 'tuerkis' }; setS({ theme: map[r.theme] || 'blau' }); applyTheme(); return say(text, source, 'Farben umgestellt.', r.lang); }
+    if (r.action === 'avatar') { const map = { kreis: 'reactor', ring: 'reactor', punkt: 'face', punkte: 'face', punktgesicht: 'face', hologramm: 'holo', holo: 'holo', kopf: 'pts', punktekopf: 'pts', 'punkte-kopf': 'pts', gitter: 'mesh' }; setS({ avatar: map[r.avatar] || 'pts' }); mountAvatar(); markAvatar(); return say(text, source, 'Gesicht gewechselt.', r.lang); }
     if (r.action === 'open') return openFlow(text, source, r);
     if (r.action === 'pc') return pcFlow(text, source, r);
     if (r.action === 'close') return closeFlow(text, source, r);
@@ -84,13 +96,43 @@
     else if (!onVoiceView || S().muted || !S().speak) toast(r.reply, { type: r.unknown ? '' : 'ok' });
 
     // Bei Rückfragen („Was soll ich notieren?“) danach ohne Aktivierungswort weiterhören
-    Voice.speak(r.reply, r.lang).then(() => { if (r.follow && Voice.isWake()) Voice.setAwake(12000); });
+    lastReply = r.reply;
+    Voice.speak(r.reply, r.lang).then(() => { if (r.follow && Voice.isWake()) Voice.setAwake(awakeMs()); });
+  }
+
+  let lastReply = '';
+  const awakeMs = () => Math.max(0, Number(S().awakeSec ?? 12)) * 1000;
+  const fmtSecs = (s) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return [h && `${h} ${h === 1 ? 'Stunde' : 'Stunden'}`, m && `${m} ${m === 1 ? 'Minute' : 'Minuten'}`, x && !h && `${x} ${x === 1 ? 'Sekunde' : 'Sekunden'}`].filter(Boolean).join(' und ') || 'wenigen Sekunden'; };
+  MJ.App = { ringing: () => Tools.isRinging() };
+
+  async function weatherFlow(text, source, r) {
+    const tr = $('#transcript'); tr.classList.remove('interim'); tr.innerHTML = `<span class="you">„${esc(text)}“</span><span class="jr">Ich schaue nach …</span>`;
+    try { say(text, source, await Tools.weather(r.city, r.day), r.lang); }
+    catch (e) { say(text, source, e.message && /Ort/.test(e.message) ? e.message : 'Ich komme gerade nicht an die Wetterdaten.', r.lang, true); }
+  }
+
+  /* ---------- Eigene Befehle: Auslöser → Aktion ---------- */
+  const normT = (t) => String(t || '').toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
+  function matchCustom(text) {
+    const list = S().customCmds || []; if (!list.length) return null;
+    const t = normT(Commands.prep(text));
+    return list.find((c) => c.trigger && (c.mode === 'contains' ? t.includes(normT(c.trigger)) : t === normT(c.trigger))) || null;
+  }
+  function runCustom(c, text, source) {
+    const v = String(c.value || '').trim();
+    if (c.type === 'say') return say(text, source, v || 'Okay.', 'de');
+    if (c.type === 'web') { const url = /^https?:\/\//.test(v) ? v : 'https://' + v; const w = window.open(url, '_blank', 'noopener'); if (!w) toast('Öffnen', { action: { label: 'Öffnen', fn: () => window.open(url, '_blank', 'noopener') }, ms: 9000 }); return say(text, source, 'Erledigt.', 'de'); }
+    if (c.type === 'app') return openFlow(text, source, { target: v, lang: 'de' });
+    if (c.type === 'note') { Notes.create(v || text); return say(text, source, 'Notiert.', 'de'); }
+    if (c.type === 'chain') { const steps = v.split(/\s*;\s*|\n+/).filter(Boolean); steps.forEach((st, i) => setTimeout(() => execute(st, source, undefined, true), i * 2200)); return; }
+    return say(text, source, 'Dieser eigene Befehl ist unvollständig.', 'de', true);
   }
 
   /* ---------- Kurzbefehle (iPad/iPhone) und PC-Aktionen ---------- */
   function say(text, source, reply, lang, isErr) {
     Memory.addMemory('conversations', { role: 'user', text, source });
     Memory.addMemory('conversations', { role: 'jarvis', text: reply });
+    lastReply = reply;
     const tr = $('#transcript'); tr.classList.remove('interim');
     tr.innerHTML = `<span class="you">„${esc(text)}“</span><span class="jr">${esc(reply)}</span>`;
     if (!$('#view-voice').classList.contains('active') || S().muted || !S().speak) toast(reply, { type: isErr ? 'err' : 'ok' });
@@ -282,7 +324,7 @@
       const onVoiceView = $('#view-voice').classList.contains('active');
       if (!onVoiceView && full.trim()) toast(full.trim().slice(0, 220), { type: 'ok', ms: 6000 });
       await st.end();
-      if (source === 'voice' && Voice.isWake() && !st.cancelled()) Voice.setAwake(12000); // Gespräch: ohne Aktivierungswort weiterreden
+      if (source === 'voice' && Voice.isWake() && !st.cancelled() && awakeMs()) Voice.setAwake(awakeMs()); // Gespräch: ohne Aktivierungswort weiterreden
     } catch (e) {
       Voice.setThinking(false);
       st.cancel();
@@ -291,7 +333,7 @@
       toast(full, { type: 'err', ms: 8000 });
       Voice.speak(full, lang);
     }
-    if (full.trim()) Memory.addMemory('conversations', { role: 'jarvis', text: full.trim() });
+    if (full.trim()) { Memory.addMemory('conversations', { role: 'jarvis', text: full.trim() }); lastReply = full.trim(); }
   }
 
   $('#cmdFormHome').addEventListener('submit', (e) => { e.preventDefault(); const i = $('#cmdHome'); execute(i.value); i.value = ''; });
@@ -350,7 +392,11 @@
   let firstTap = true;
   document.addEventListener('pointerdown', () => {
     Voice.unlock();
-    if (firstTap) { firstTap = false; if (S().autoListen && Voice.supported && !Voice.isWake()) setTimeout(() => Voice.startWake(), 100); }
+    if (firstTap) {
+      firstTap = false;
+      if (S().autoListen && Voice.supported && !Voice.isWake()) setTimeout(() => Voice.startWake(), 100);
+      if (S().greetOnStart && !S().muted) { const h = new Date().getHours(), nm = S().userName || (Auth.state().profile && Auth.state().profile.given) || ''; setTimeout(() => Voice.speak(`${h < 11 ? 'Guten Morgen' : h < 18 ? 'Guten Tag' : 'Guten Abend'}${nm ? ', ' + nm : ''}. Alle Systeme laufen.`, 'de'), 300); }
+    }
   }, { capture: true });
 
   /* ---------- Notizen ---------- */
@@ -577,7 +623,7 @@
     Voice.unlock();
     if (S().muted) setMuted(false);
     const v = Voice.pickVoice();
-    Voice.speak((S().lang || 'de').startsWith('en') ? 'Good evening. Mars Jarvis is online and all systems are running.' : 'Guten Abend. Mars Jarvis ist online, alle Systeme laufen.');
+    { const h = new Date().getHours(); Voice.speak((S().lang || 'de').startsWith('en') ? `${h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'}. Mars Jarvis is online and all systems are running.` : `${h < 11 ? 'Guten Morgen' : h < 18 ? 'Guten Tag' : 'Guten Abend'}. Mars Jarvis ist online, alle Systeme laufen.`); }
     if (v && !Voice.isMale(v)) toast('Auf diesem Gerät ist keine männliche Stimme installiert – Jarvis spricht deshalb tiefer. Am iPad: Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Deutsch → „Markus“ oder „Yannick“ laden.', { ms: 9000 });
   });
   $('#clientId').addEventListener('change', (e) => { Auth.setClientId(e.target.value); UI.account(); toast('Client-ID gespeichert.', { type: 'ok' }); });
@@ -621,16 +667,97 @@
   markAvatar();
   /* Farbpalette für ganz Jarvis */
   const THEMES = {blau:[109,184,255],gold:[255,190,90],gruen:[90,255,150],lila:[190,130,255],eis:[205,240,255],rot:[255,95,105],tuerkis:[80,240,225]};
+  const hex2rgb = (h) => { const m = String(h || '').match(/^#?([0-9a-f]{6})$/i); if (!m) return null; const n = parseInt(m[1], 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+  const mixHex = (h, k) => { const c = hex2rgb(h) || [109, 184, 255]; return '#' + c.map((v) => Math.round(v + (255 - v) * k).toString(16).padStart(2, '0')).join(''); };
+  const darkHex = (h, k) => { const c = hex2rgb(h) || [77, 163, 255]; return '#' + c.map((v) => Math.round(v * k).toString(16).padStart(2, '0')).join(''); };
   function applyTheme() {
-    const t = THEMES[S().theme] ? S().theme : 'blau';
+    const t = S().theme === 'eigen' || THEMES[S().theme] ? S().theme : 'blau';
     document.body.dataset.theme = t;
-    if (MJ.Face && MJ.Face.setTheme) MJ.Face.setTheme(THEMES[t]);
+    const st = document.body.style, cc = S().customColors || {};
+    ['--cyan', '--cyan2', '--lilac', '--dim', '--mute', '--face-hex', '--face-hi'].forEach((v) => st.removeProperty(v));
+    if (t === 'eigen') {
+      const face = cc.face || '#6db8ff', acc = cc.accent || '#4da3ff', info = cc.info || '#cbbfff';
+      st.setProperty('--cyan', acc); st.setProperty('--cyan2', darkHex(acc, 0.78)); st.setProperty('--lilac', info);
+      st.setProperty('--dim', mixHex(info, 0.35)); st.setProperty('--mute', darkHex(info, 0.75)); st.setProperty('--face-hex', face); st.setProperty('--face-hi', mixHex(face, 0.7));
+      if (MJ.Face && MJ.Face.setTheme) MJ.Face.setTheme(hex2rgb(face));
+      $('#cFace').value = face; $('#cAccent').value = acc; $('#cInfo').value = info;
+    } else if (MJ.Face && MJ.Face.setTheme) MJ.Face.setTheme(THEMES[t]);
+    $('#customColors').hidden = t !== 'eigen';
+    const sw = $('#customSwatch'); if (sw) { const b = sw.querySelectorAll('b'); b[1].style.background = cc.face || '#6db8ff'; b[2].style.background = cc.accent || '#4da3ff'; b[3].style.background = cc.info || '#cbbfff'; }
     document.querySelectorAll('#themePick .tp').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.theme === t)));
     const mc = document.querySelector('meta[name=theme-color]'); if (mc) mc.content = '#040405';
   }
   document.querySelectorAll('#themePick .tp').forEach((b) => b.addEventListener('click', () => { setS({ theme: b.dataset.theme }); applyTheme(); }));
+  ['cFace', 'cAccent', 'cInfo'].forEach((id) => $('#' + id).addEventListener('input', () => { setS({ theme: 'eigen', customColors: { face: $('#cFace').value, accent: $('#cAccent').value, info: $('#cInfo').value } }); applyTheme(); }));
+  $('#cReset').addEventListener('click', () => { setS({ customColors: {} }); applyTheme(); });
   applyTheme();
-  Memory.on(() => { if ((document.body.dataset.theme || 'blau') !== (THEMES[S().theme] ? S().theme : 'blau')) applyTheme(); });
+
+  /* ---------- Allgemeine Einstellungen (data-set="…") ---------- */
+  const DEF = {};
+  document.querySelectorAll('[data-set]').forEach((el) => { const k = el.dataset.set; DEF[k] = el.type === 'checkbox' ? el.dataset.def === '1' : el.dataset.num ? Number(el.dataset.def) : (el.dataset.def ?? ''); });
+  const G = (k) => (S()[k] === undefined ? DEF[k] : S()[k]);
+  MJ.Set = { get: G };
+  const OUT = { awakeSec: (v) => (Number(v) ? v + ' s' : 'aus'), faceSize: (v) => v + ' %', alarmVol: (v) => Math.round(v * 100) + ' %' };
+  function fillGeneric() {
+    document.querySelectorAll('[data-set]').forEach((el) => {
+      const k = el.dataset.set, v = G(k);
+      if (el.type === 'checkbox') el.checked = !!v; else el.value = v == null ? '' : v;
+      const o = document.querySelector(`[data-out="${k}"]`); if (o && OUT[k]) o.textContent = OUT[k](v);
+    });
+  }
+  document.querySelectorAll('[data-set]').forEach((el) => {
+    const k = el.dataset.set;
+    const val = () => (el.type === 'checkbox' ? el.checked : el.dataset.num ? Number(el.value) : el.value.trim());
+    el.addEventListener(el.type === 'range' ? 'input' : 'change', () => { const o = document.querySelector(`[data-out="${k}"]`); if (o && OUT[k]) o.textContent = OUT[k](val()); });
+    el.addEventListener('change', () => { setS({ [k]: val() }); applyGeneric(); });
+  });
+  function applyGeneric() {
+    const w = { clock: 'homeClock', tasks: 'homeTasks', notes: 'homeNotes', stats: 'homeStats', log: 'homeLog' };
+    for (const [id, k] of Object.entries(w)) document.querySelectorAll(`[data-w="${id}"]`).forEach((el) => { el.hidden = !G(k); });
+    const bl = document.querySelector('[data-w="bl"]'); if (bl) bl.hidden = !G('homeClock') && !G('homeTasks') && !G('homeNotes') && !Tools.list().length;
+    document.documentElement.style.setProperty('--face-scale', String((Number(G('faceSize')) || 100) / 100));
+    if (MJ.Face && MJ.Face.setOptions) MJ.Face.setOptions({ motion: Number(G('faceMotion')), scan: !!G('faceScan'), follow: !!G('faceFollow') });
+  }
+  fillGeneric(); applyGeneric();
+  Memory.on(() => { fillGeneric(); applyGeneric(); });
+
+  /* ---------- Eigene Befehle bearbeiten ---------- */
+  const CC_LABEL = { say: 'antwortet', web: 'öffnet Webseite', app: 'öffnet am PC', note: 'speichert Notiz', chain: 'führt aus' };
+  const CC_PH = { say: ['Antwort', 'z. B. „Gaming-Modus aktiviert, Sir.“'], web: ['Webseite', 'z. B. youtube.com/feed/subscriptions'], app: ['Programm oder Spiel', 'z. B. Steam'], note: ['Notiz-Text', 'z. B. Training um 18 Uhr'], chain: ['Befehle (mit ; trennen)', 'z. B. öffne Steam; spiel Musik von Ado'] };
+  function renderCC() {
+    const l = S().customCmds || [];
+    $('#ccList').innerHTML = l.length ? l.map((c) => `<li data-id="${esc(c.id)}"><div class="t"><b>„${esc(c.trigger)}“</b>${c.mode === 'contains' ? ' <small style="display:inline">(enthält)</small>' : ''}<small>→ ${esc(CC_LABEL[c.type] || c.type)}: ${esc(c.value || '')}</small></div><button class="mini-btn del" data-act="del" title="Löschen" aria-label="Befehl löschen">✕</button></li>`).join('') : '<li class="empty">Noch keine eigenen Befehle.</li>';
+  }
+  $('#ccType').addEventListener('change', (e) => { const [l, ph] = CC_PH[e.target.value]; $('#ccValueLbl').firstChild.textContent = l; $('#ccValue').placeholder = ph; });
+  $('#ccAdd').addEventListener('click', () => {
+    const trigger = Commands.prep($('#ccTrigger').value).trim(), value = $('#ccValue').value.trim(), type = $('#ccType').value;
+    if (!trigger) return toast('Bitte einen Auslöser eingeben.', { type: 'err' });
+    if (!value && type !== 'say') return toast('Bitte angeben, was passieren soll.', { type: 'err' });
+    const l = (S().customCmds || []).filter((c) => normT(c.trigger) !== normT(trigger));
+    l.push({ id: Math.random().toString(36).slice(2, 9), trigger, type, value, mode: $('#ccContains').checked ? 'contains' : 'exact' });
+    setS({ customCmds: l }); $('#ccTrigger').value = ''; $('#ccValue').value = ''; renderCC();
+    toast(`Neuer Befehl: „${trigger}“`, { type: 'ok' });
+  });
+  $('#ccList').addEventListener('click', (e) => { const b = e.target.closest('[data-act=del]'); if (!b) return; const id = b.closest('[data-id]').dataset.id; setS({ customCmds: (S().customCmds || []).filter((c) => c.id !== id) }); renderCC(); });
+  renderCC();
+  Memory.on(renderCC);
+
+  /* ---------- Timer-Anzeige ---------- */
+  function renderTimers() {
+    const l = Tools.list(), chip = $('#timerChip'), ring = Tools.isRinging();
+    chip.hidden = !l.length && !ring; chip.classList.toggle('ring', ring);
+    if (ring) chip.textContent = '⏰ Aus';
+    else if (l.length) chip.textContent = `⏱ ${Tools.fmt(l[0].end - Date.now())}${l.length > 1 ? ' +' + (l.length - 1) : ''}`;
+    const ht = $('#homeTimers'); ht.hidden = !l.length;
+    ht.innerHTML = l.slice(0, 3).map((t) => `<div class="tm"><span>${esc(t.label || (t.kind === 'alarm' ? 'Wecker' : 'Timer'))}</span><b>${t.kind === 'alarm' ? new Date(t.end).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : Tools.fmt(t.end - Date.now())}</b></div>`).join('');
+    $('#timerInfo').textContent = l.length ? `${l.length} ${l.length === 1 ? 'Timer läuft' : 'Timer laufen'}.` : 'Kein Timer aktiv.';
+  }
+  Tools.on(renderTimers); renderTimers();
+  $('#timerChip').addEventListener('click', () => { if (Tools.isRinging()) Tools.stopRing(); else { const l = Tools.list(); toast(l.map((t) => `${t.label || 'Timer'}: ${Tools.fmt(t.end - Date.now())}`).join(' · '), { action: { label: 'Alle löschen', fn: () => Tools.clear() }, ms: 7000 }); } renderTimers(); });
+  $('#timerClear').addEventListener('click', () => { const n = Tools.clear(); toast(n ? `${n} Timer gelöscht.` : 'Es lief kein Timer.'); });
+  $('#notifyBtn').addEventListener('click', async () => { if (!('Notification' in window)) return toast('Dieser Browser kann keine Mitteilungen.', { type: 'err' }); const p = await Notification.requestPermission(); toast(p === 'granted' ? 'Mitteilungen sind erlaubt.' : 'Mitteilungen wurden nicht erlaubt.', { type: p === 'granted' ? 'ok' : 'err' }); });
+
+  Memory.on(() => { const want = S().theme === 'eigen' || THEMES[S().theme] ? S().theme : 'blau'; if ((document.body.dataset.theme || 'blau') !== want || want === 'eigen') applyTheme(); });
   const isBrave = !!navigator.brave;
   if (isBrave) {
     const w = $('#voiceSupport');
@@ -648,7 +775,7 @@
   show(location.hash.slice(1) || 'home', { push: false });
   fillSettings(); syncMuteUI(); renderAll();
   UI.voiceState('idle');
-  UI.clock(); setInterval(() => { UI.clock(); if ($('#view-home').classList.contains('active')) UI.home(Memory.get()); }, 15000);
+  UI.clock(); setInterval(() => UI.clock(), 1000); setInterval(() => { if ($('#view-home').classList.contains('active')) UI.home(Memory.get()); }, 15000);
 
   // Verbindung wiederherstellen (Token aus dieser Sitzung) oder Hinweis zeigen
   const back = Auth.returnResult();
