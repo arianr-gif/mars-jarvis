@@ -47,7 +47,7 @@
   let V = VAR.jarvis;
   const narrow = (y) => (y < -0.1 ? 1 - V.jaw * Math.pow(Math.min(1, (-y - 0.1) / 0.9), 1.45) : 1 - 0.06 * Math.max(0, y - 0.55) / 0.45);
   function bumps(x, y) {                                       // Gesichtsrelief (nur vorne)
-    return V.nose * (0.24 * g2(x, y, 0, -0.1, 0.06, 0.16) + 0.1 * g2(x, y, 0, -0.26, 0.075, 0.055))          // Nasenrücken, Spitze
+    return V.nose * (holoDeep > 1 ? 0.62 : 1) * (0.24 * g2(x, y, 0, -0.1, holoDeep > 1 ? 0.085 : 0.06, 0.16) + 0.1 * g2(x, y, 0, -0.26, holoDeep > 1 ? 0.1 : 0.075, 0.055))          // Nasenrücken, Spitze
       + 0.035 * (g2(x, y, -0.07, -0.3, 0.035, 0.03) + g2(x, y, 0.07, -0.3, 0.035, 0.03))           // Nasenflügel
       - 0.1 * (g2(x, y, -0.29, 0.13, 0.11, 0.075) + g2(x, y, 0.29, 0.13, 0.11, 0.075))             // Augenhöhlen
       + 0.035 * (g2(x, y, -0.29, 0.13, 0.07, 0.04) + g2(x, y, 0.29, 0.13, 0.07, 0.04))             // Augäpfel
@@ -63,7 +63,7 @@
     let x = HA * w * Math.sin(lam), z = HC * w * Math.cos(lam);
     const front = Math.max(0, Math.cos(lam));
     if (z < 0) z *= 1.18 - 0.3 * Math.max(0, -y) + 0.06 * Math.max(0, y); // Hinterkopf ausladender, unten zum Nacken schmaler
-    z += bumps(x, y) * 1.25 * front * front;
+    z += bumps(x, y) * 1.25 * holoDeep * front * front;
     if (z < 0 && y < -0.15) x *= 1 - 0.32 * Math.min(1, (-y - 0.15) / 0.75) * Math.min(1, -z / 0.5); // Nacken schmaler
     const side = Math.abs(Math.sin(lam)), sgn = Math.sign(Math.sin(lam)) || 1;   // Ohren
     const ear = g2(y, z, 0.06, -0.08, 0.11, 0.055) * side ** 8;
@@ -77,7 +77,7 @@
     return headPt(phi, lam);
   }
   function buildMesh() {
-    V = F ? VAR.stella : VAR.jarvis; HA = V.ha;
+    V = F ? VAR.stella : VAR.jarvis; HA = V.ha; holoDeep = 1;
     const NLAT = 54, NLON = 84, grid = [], neck = [];
     for (let i = 0; i <= NLAT; i++) {
       const phi = Math.PI / 2 - (i / NLAT) * (Math.PI / 2 + 1.22), row = [];
@@ -218,6 +218,11 @@
     ctx.clearRect(0, 0, W, H);
     ctx.globalCompositeOperation = 'lighter';
     const speaking = st === 'speaking', alert = st === 'awake' || st === 'ptt';
+    if (mode === 'holo') {
+      const sway = reduced ? 0 : Math.sin(now * 0.00045) * 0.14, yaw = sway + look.x * 0.25, pitch = -0.02 + look.y * 0.15;
+      drawHolo(v, now, { cyw: Math.cos(yaw), syw: Math.sin(yaw), cp: Math.cos(pitch), sp: Math.sin(pitch), F: 3.2, speaking, alert });
+      return;
+    }
 
     // HUD-Ring aus Punkten
     const rr = Math.min(W, H) * 0.47, rot = reduced ? 0 : now * 0.00008;
@@ -360,6 +365,116 @@
     line(lip(-1, openS * 0.1), speaking ? '235,245,255' : '175,218,255', 0.8, lw * 1.2);
   }
 
+  /* ---------- Hologramm: kantiges Low-Poly-Gesicht über einem Projektor ---------- */
+  let H = null, holoDeep = 1;
+  function buildHolo() {
+    V = F ? VAR.stella : VAR.jarvis; HA = V.ha;
+    const NLAT = 36, NLON = 36, rows = []; holoDeep = 1.3;
+    for (let i = 0; i <= NLAT; i++) {
+      const phi = Math.PI / 2 - 0.12 - (i / NLAT) * (Math.PI / 2 + 1.1), row = [];
+      for (let j = 0; j <= NLON; j++) {
+        const lam = -1.75 + (3.5 * j) / NLON, p = headPt(phi, lam);
+        p.j = p.z > 0 ? jawAt(p.x, p.y) : 0;
+        let hole = false;
+        for (const [ex, ey] of EYES) if (((p.x - ex) / (ERX * 0.95)) ** 2 + ((p.y - ey) / (ERY * 1.1)) ** 2 < 1) hole = true;
+        p.eye = hole && p.z > 0;
+        row.push(p);
+      }
+      rows.push(row);
+    }
+    holoDeep = 1;
+    const tris = [];
+    for (let i = 0; i < NLAT; i++) for (let j = 0; j < NLON; j++) {
+      const a = [i, j], b = [i, j + 1], c = [i + 1, j + 1], d = [i + 1, j];
+      if ((i + j) % 2) { tris.push([a, b, c], [a, c, d]); } else { tris.push([a, b, d], [b, c, d]); }
+    }
+    return { rows, tris };
+  }
+  function drawHolo(v, now, o) {
+    if (!H) H = buildHolo();
+    const { ctx } = v, W = v.w, Hh = v.h;
+    const { cyw, syw, cp, sp, F: FF, speaking, alert } = o;
+    const R = Math.min(W, Hh) * 0.36, cx = W / 2, cy = Hh * 0.43, RR = R * 0.86;
+    // Projektor-Sockel und Lichtkegel
+    const by = Hh * 0.9, bw = Math.min(W * 0.36, R * 1.15), bh = bw * 0.22;
+    ctx.globalCompositeOperation = 'lighter';
+    const cone = ctx.createLinearGradient(0, by, 0, cy - R * 0.6);
+    cone.addColorStop(0, 'rgba(70,160,255,0.22)'); cone.addColorStop(0.5, 'rgba(70,160,255,0.05)'); cone.addColorStop(1, 'rgba(70,160,255,0)');
+    ctx.fillStyle = cone; ctx.beginPath(); ctx.moveTo(cx - bw * 0.85, by); ctx.lineTo(cx - R * 0.6, cy + R * 0.2); ctx.lineTo(cx + R * 0.6, cy + R * 0.2); ctx.lineTo(cx + bw * 0.85, by); ctx.closePath(); ctx.fill();
+    ctx.save(); ctx.translate(cx, by); ctx.scale(1, bh / bw);
+    const disc = ctx.createRadialGradient(0, 0, 0, 0, 0, bw);
+    disc.addColorStop(0, 'rgba(190,235,255,0.9)'); disc.addColorStop(0.3, 'rgba(80,170,255,0.6)'); disc.addColorStop(0.75, 'rgba(40,110,230,0.25)'); disc.addColorStop(1, 'rgba(30,90,200,0)');
+    ctx.fillStyle = disc; ctx.beginPath(); ctx.arc(0, 0, bw, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = 2; const rot = reduced ? 0 : now * 0.0004;
+    for (const [rr, al, dash] of [[0.95, 0.9, 0], [0.75, 0.7, 1], [0.55, 0.5, 1], [0.35, 0.6, 0]]) {
+      ctx.strokeStyle = `rgba(140,210,255,${al})`; ctx.setLineDash(dash ? [bw * 0.08, bw * 0.05] : []); ctx.lineDashOffset = dash ? -rot * bw * (rr > 0.6 ? 1 : -1.5) : 0;
+      ctx.beginPath(); ctx.arc(0, 0, bw * rr, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.setLineDash([]); ctx.restore();
+    // Gesicht in eine Zwischenebene zeichnen (für Bildstörungen)
+    if (!v.off) { v.off = document.createElement('canvas'); v.octx = v.off.getContext('2d'); }
+    const off = v.off, oc = v.octx;
+    if (off.width !== v.cv.width || off.height !== v.cv.height) { off.width = v.cv.width; off.height = v.cv.height; }
+    oc.setTransform(v.dpr, 0, 0, v.dpr, 0, 0); oc.clearRect(0, 0, W, Hh);
+    const bob = reduced ? 0 : Math.sin(now * 0.0012) * R * 0.02;
+    const P = H.rows.map((r) => r.map((p) => {
+      const y = p.y - (p.j ? openS * 0.1 * p.j : 0);
+      const x1 = p.x * cyw + p.z * syw, z1 = -p.x * syw + p.z * cyw;
+      const y1 = y * cp - z1 * sp, z2 = y * sp + z1 * cp, k = FF / (FF - z2);
+      return { X: x1, Y: y1, Z: z2, sx: cx + x1 * RR * k, sy: cy + bob - y1 * RR * k, eye: p.eye, y };
+    }));
+    const L = [-0.22, 0.38, 0.9], ll = Math.hypot(...L); L[0] /= ll; L[1] /= ll; L[2] /= ll;
+    const list = [];
+    for (const t of H.tris) {
+      const A = P[t[0][0]][t[0][1]], B = P[t[1][0]][t[1][1]], C = P[t[2][0]][t[2][1]];
+      const ux = B.X - A.X, uy = B.Y - A.Y, uz = B.Z - A.Z, vx = C.X - A.X, vy = C.Y - A.Y, vz = C.Z - A.Z;
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+      if (nz < 0) { nx = -nx; ny = -ny; nz = -nz; }
+      const area = (B.sx - A.sx) * (C.sy - A.sy) - (C.sx - A.sx) * (B.sy - A.sy);
+      list.push({ A, B, C, z: (A.Z + B.Z + C.Z) / 3, sh: Math.max(0, nx * L[0] + ny * L[1] + nz * L[2]), eye: A.eye && B.eye && C.eye, ym: (A.y + B.y + C.y) / 3, back: area > 0 });
+    }
+    list.sort((a, b) => a.z - b.z);
+    for (const t of list) {
+      if (t.back && t.z < 0) continue;
+      const fadeB = Math.min(1, Math.max(0, (t.ym + 0.98) / 0.3));            // unten auflösen
+      let l = 6 + 80 * t.sh ** 2.8, a = 0.92 * fadeB;
+      oc.fillStyle = `hsla(${208 - 8 * t.sh},${88 - 30 * t.sh ** 3}%,${l}%,${a})`;
+      oc.strokeStyle = oc.fillStyle; oc.lineWidth = 0.6;
+      oc.beginPath(); oc.moveTo(t.A.sx, t.A.sy); oc.lineTo(t.B.sx, t.B.sy); oc.lineTo(t.C.sx, t.C.sy); oc.closePath(); oc.fill(); oc.stroke();
+    }
+    // Augen: mandelförmig dunkel, Iris leuchtet
+    const fp = (x, y, dz) => { const p = frontPt(x, y); const z = p.z + dz; const x1 = p.x * cyw + z * syw, z1 = -p.x * syw + z * cyw, y1 = p.y * cp - z1 * sp, z2 = p.y * sp + z1 * cp, k = FF / (FF - z2); return [cx + x1 * RR * k, cy + bob - y1 * RR * k, k]; };
+    for (const [ex, ey] of EYES) {
+      oc.beginPath();
+      for (let tt = 0; tt <= 24; tt++) { const u = -1 + (2 * (tt % 13)) / 12, up = tt <= 12; const x = ex + (up ? u : -u) * ERX * 0.95, h = Math.sqrt(Math.max(0, 1 - u * u)); const q = fp(x, ey + (up ? 1.1 : -0.75) * ERY * h * lid, 0.01); tt ? oc.lineTo(q[0], q[1]) : oc.moveTo(q[0], q[1]); }
+      oc.closePath(); oc.fillStyle = 'rgba(4,14,34,0.9)'; oc.fill();
+      if (lid > 0.3) { const q = fp(ex + look.x * 0.03, ey + look.y * 0.01, 0.02), r = R * 0.028 * q[2]; const g = oc.createRadialGradient(q[0], q[1], 0, q[0], q[1], r * 1.6); g.addColorStop(0, alert || speaking ? 'rgba(230,248,255,1)' : 'rgba(150,215,255,0.95)'); g.addColorStop(0.5, 'rgba(70,160,255,0.6)'); g.addColorStop(1, 'rgba(40,110,230,0)'); oc.fillStyle = g; oc.beginPath(); oc.arc(q[0], q[1], r * 1.6, 0, Math.PI * 2); oc.fill(); }
+    }
+    // Mund
+    const mouth = []; for (let tt = 0; tt <= 10; tt++) { const x = -MW + (2 * MW * tt) / 10, p = frontPt(x, MY - openS * 0.05); const x1 = p.x * cyw + p.z * syw, z1 = -p.x * syw + p.z * cyw, y1 = p.y * cp - z1 * sp, z2 = p.y * sp + z1 * cp, k = FF / (FF - z2); mouth.push([cx + x1 * RR * k, cy + bob - y1 * RR * k]); }
+    oc.strokeStyle = 'rgba(10,30,70,0.85)'; oc.lineWidth = Math.max(1.5, R / 90) + openS * R * 0.06; oc.lineCap = 'round';
+    oc.beginPath(); mouth.forEach((q, i) => (i ? oc.lineTo(q[0], q[1]) : oc.moveTo(q[0], q[1]))); oc.stroke();
+    // Scanlinien
+    oc.globalCompositeOperation = 'destination-out'; oc.fillStyle = 'rgba(0,0,0,0.28)';
+    const sl = Math.max(2, R / 70);
+    for (let yy = (now * 0.03) % (sl * 2); yy < Hh; yy += sl * 2) oc.fillRect(0, yy, W, sl * 0.8);
+    oc.globalCompositeOperation = 'source-over';
+    // Auf die Bühne – mit gelegentlichen Bildstörungen (Streifen verrutschen)
+    ctx.globalCompositeOperation = 'lighter';
+    const glitch = !reduced && (now % 3400 < 160 || (speaking && Math.random() < 0.04));
+    const flick = 0.82 + 0.12 * Math.sin(now * 0.05) * (Math.random() < 0.1 ? 1 : 0.2);
+    ctx.globalAlpha = flick;
+    if (!glitch) ctx.drawImage(off, 0, 0, off.width, off.height, 0, 0, W, Hh);
+    else {
+      const bands = 9, top = cy - R * 1.2, hgt = R * 2.4;
+      for (let b = 0; b < bands; b++) {
+        const y0 = top + (hgt * b) / bands, hh = hgt / bands, dx = (Math.random() < 0.45 ? (Math.random() - 0.5) * R * 0.25 : 0);
+        ctx.drawImage(off, 0, y0 * v.dpr, off.width, hh * v.dpr, dx, y0, W, hh);
+      }
+    }
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  }
+
   function onPointer(e) {
     const vw = window.innerWidth || 1, vh = window.innerHeight || 1;
     lookT.x = Math.max(-1, Math.min(1, (e.clientX / vw) * 2 - 1));
@@ -369,5 +484,5 @@
   window.addEventListener('pointermove', onPointer, { passive: true });
   window.addEventListener('pointerdown', onPointer, { passive: true });
 
-  MJ.Face = { setMode: (m) => { mode = m === 'mesh' ? 'mesh' : 'dots'; }, svg, refresh, setFemale: (b) => { b = !!b; if (b !== F) { F = b; P = null; G = null; } }, word: () => { pulse = Math.min(0.6, pulse + 0.45); } };
+  MJ.Face = { setMode: (m) => { mode = m === 'mesh' || m === 'holo' ? m : 'dots'; }, svg, refresh, setFemale: (b) => { b = !!b; if (b !== F) { F = b; P = null; G = null; H = null; } }, word: () => { pulse = Math.min(0.6, pulse + 0.45); } };
 })();
