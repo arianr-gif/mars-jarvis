@@ -184,6 +184,13 @@
 
   /* ---------- Sprachausgabe ---------- */
   function voices() { return synth ? synth.getVoices() : []; }
+  /* Männliche Stimmen: iPad (Markus, Yannick, Martin, Viktor …), Windows/Edge (Conrad, Killian, Stefan …) */
+  function maleRe(base, lang) {
+    if (base === 'de') return /conrad|killian|stefan|markus|yannick|martin|viktor|florian|ralf|hans|jonas|kasper|bernd|christoph|male|männlich/i;
+    if (lang === 'en-gb') return /ryan|thomas|daniel|arthur|george|oliver|alfie|elliot|male/i;
+    return /guy|christopher|eric|davis|andrew|brian|roger|steffan|aaron|alex|fred|tom|evan|nathan|male/i;
+  }
+  const isMale = (v) => !!v && maleRe(v.lang.slice(0, 2).toLowerCase(), v.lang.toLowerCase().replace('_', '-')).test(v.name);
   function pickVoice(want) {
     const all = voices();
     if (!all.length) return null;
@@ -193,7 +200,7 @@
     if (s.voiceURI) { const v = all.find((x) => x.voiceURI === s.voiceURI); if (v && (!want || v.lang.toLowerCase().startsWith(want))) return v; }
     const lang = want && !setLang.startsWith(want) ? (want === 'en' ? 'en-gb' : 'de-de') : setLang;
     const base = lang.slice(0, 2);
-    const fav = base === 'de' ? /markus|martin|yannick|viktor|google deutsch/i : lang === 'en-gb' ? /daniel|arthur|uk english male/i : /aaron|alex|fred|google us/i;
+    const fav = maleRe(base, lang);
     const same = all.filter((v) => v.lang.toLowerCase().replace('_', '-') === lang);
     const fam = all.filter((v) => v.lang.toLowerCase().startsWith(base));
     return same.find((v) => fav.test(v.name)) || fam.find((v) => fav.test(v.name)) || same[0] || fam[0] || null;
@@ -210,7 +217,7 @@
       const v = pickVoice(want);
       if (v) { u.voice = v; u.lang = v.lang; } else u.lang = want === 'en' ? 'en-GB' : want === 'de' ? 'de-DE' : (s.lang || 'de-DE');
       u.rate = Number(s.rate) || 1;
-      u.pitch = Number(s.pitch) || 1;
+      u.pitch = (Number(s.pitch) || 1) * (v && !isMale(v) && !s.voiceURI ? 0.78 : 1); // keine Männerstimme da → tiefer
       speaking = true; update();
       let done = false;
       const fin = () => {

@@ -239,7 +239,7 @@
     const vs = Voice.voices().filter((v) => v.lang.toLowerCase().startsWith(base));
     const auto = Voice.pickVoice();
     sel.innerHTML = `<option value="">Automatisch${auto ? ' (' + esc(auto.name) + ')' : ''}</option>` +
-      vs.map((v) => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === cur ? 'selected' : ''}>${esc(v.name)} · ${esc(v.lang)}</option>`).join('');
+      vs.slice().sort((a, b) => Voice.isMale(b) - Voice.isMale(a)).map((v) => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === cur ? 'selected' : ''}>${esc(v.name)}${Voice.isMale(v) ? ' · männlich' : ''} · ${esc(v.lang)}</option>`).join('');
   }
   function fillSettings() {
     const s = S();
@@ -269,7 +269,9 @@
   $('#testVoice').addEventListener('click', () => {
     Voice.unlock();
     if (S().muted) setMuted(false);
+    const v = Voice.pickVoice();
     Voice.speak((S().lang || 'de').startsWith('en') ? 'Good evening. Mars Jarvis is online and all systems are running.' : 'Guten Abend. Mars Jarvis ist online, alle Systeme laufen.');
+    if (v && !Voice.isMale(v)) toast('Auf diesem Gerät ist keine männliche Stimme installiert – Jarvis spricht deshalb tiefer. Am iPad: Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Deutsch → „Markus“ oder „Yannick“ laden.', { ms: 9000 });
   });
   $('#clientId').addEventListener('change', (e) => { Auth.setClientId(e.target.value); UI.account(); toast('Client-ID gespeichert.', { type: 'ok' }); });
   $('#originCode').textContent = location.origin;
@@ -295,7 +297,13 @@
   mountAvatar();
   Voice.on('word', () => MJ.Face && MJ.Face.word());
   $('#setAvatar').addEventListener('change', (e) => { setS({ avatar: e.target.value }); mountAvatar(); });
-  if (!Voice.supported) {
+  const isBrave = !!navigator.brave;
+  if (isBrave) {
+    const w = $('#voiceSupport');
+    w.hidden = false;
+    w.textContent = 'Du nutzt Brave – Brave hat keine Spracherkennung. Zum Sprechen am PC Jarvis in Microsoft Edge oder Google Chrome öffnen. Getippte Befehle und Jarvis’ Stimme funktionieren auch hier.';
+  }
+  if (!Voice.supported && !isBrave) {
     const w = $('#voiceSupport');
     w.hidden = false;
     w.textContent = 'Spracherkennung ist in diesem Browser nicht verfügbar. Auf dem iPad: Safari verwenden und unter Einstellungen → Siri „Diktieren“ aktivieren. Getippte Befehle funktionieren immer.';

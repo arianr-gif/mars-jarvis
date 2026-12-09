@@ -15,8 +15,8 @@
   /* ---------- Kopfform ---------- */
   function halfW(y) {
     if (y >= 1 || y <= -1) return 0;
-    let w = 0.74 * Math.pow(1 - y * y, y > 0 ? 0.3 : 0.5);
-    if (y < -0.15) w *= 1 - 0.38 * Math.pow((-y - 0.15) / 0.85, 1.3);
+    let w = 0.78 * Math.pow(1 - y * y, y > 0 ? 0.3 : 0.22);
+    if (y < -0.15) w *= 1 - 0.3 * Math.pow((-y - 0.15) / 0.85, 1.6);
     return w;
   }
   const g2 = (x, y, cx, cy, sx, sy) => Math.exp(-((x - cx) ** 2 / (2 * sx * sx) + (y - cy) ** 2 / (2 * sy * sy)));
@@ -29,10 +29,11 @@
     z += 0.26 * g2(x, y, 0, -0.12, 0.06, 0.15);                                   // Nasenrücken
     z += 0.11 * g2(x, y, 0, -0.27, 0.06, 0.05);                                   // Nasenspitze
     z -= 0.09 * (g2(x, y, -0.29, 0.13, 0.12, 0.08) + g2(x, y, 0.29, 0.13, 0.12, 0.08)); // Augenhöhlen
-    z += 0.05 * (g2(x, y, -0.28, 0.27, 0.16, 0.04) + g2(x, y, 0.28, 0.27, 0.16, 0.04)); // Brauenbogen
+    z += 0.09 * (g2(x, y, -0.27, 0.25, 0.18, 0.045) + g2(x, y, 0.27, 0.25, 0.18, 0.045)); // kräftiger Brauenbogen
+    z += 0.04 * (g2(x, y, -0.5, -0.58, 0.1, 0.1) + g2(x, y, 0.5, -0.58, 0.1, 0.1)); // Kieferwinkel
     z += 0.05 * (g2(x, y, -0.4, -0.12, 0.12, 0.12) + g2(x, y, 0.4, -0.12, 0.12, 0.12)); // Wangen
     z += 0.05 * g2(x, y, 0, -0.5, 0.15, 0.06);                                    // Lippen
-    z += 0.05 * g2(x, y, 0, -0.82, 0.12, 0.07);                                   // Kinn
+    z += 0.07 * g2(x, y, 0, -0.84, 0.2, 0.08);                                    // breites Kinn
     return z;
   }
 
@@ -52,6 +53,13 @@
         if (Math.abs(jx) < MW * 0.96 && Math.abs(jy - MY) < 0.02) hole = true;
         if (!hole) pts.push({ x: jx, y: jy, z: depth(jx, jy), t: 0, j: jawW(jx, jy) });
         if (rnd() < 0.32) pts.push({ x: jx, y: jy, z: -shell(jx, jy) * 0.92, t: 9, j: 0 }); // Hinterkopf
+        if (jy > 0.56 - 0.35 * jx * jx) {                                                  // kurze Haare
+          pts.push({ x: jx + (rnd() - 0.5) * 0.02, y: jy + (rnd() - 0.5) * 0.02, z: depth(jx, jy) + 0.035, t: 11 });
+          pts.push({ x: jx, y: jy, z: -shell(jx, jy) * 0.92 - 0.03, t: 11, back: 1 });
+        }
+        const lipZone = Math.abs(jx) < 0.25 && Math.abs(jy - MY) < 0.06;
+        const beard = (jy < -0.3 && !lipZone && Math.abs(jx) < halfW(jy) * 0.97) || (jy > -0.46 && jy < -0.37 && Math.abs(jx) < 0.2);
+        if (beard && rnd() < 0.75) pts.push({ x: jx + (rnd() - 0.5) * 0.015, y: jy + (rnd() - 0.5) * 0.015, z: depth(jx, jy) + 0.015, t: 12, j: jawW(jx, jy) });
       }
     }
     EYES.forEach(([ex, ey], e) => {
@@ -62,9 +70,10 @@
       }
       for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2; pts.push({ x: ex + 0.036 * Math.cos(a), y: ey + 0.036 * Math.sin(a), z: depth(ex, ey) + 0.03, t: 3, e }); }
       for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; pts.push({ x: ex + 0.014 * Math.cos(a), y: ey + 0.014 * Math.sin(a), z: depth(ex, ey) + 0.035, t: 3, e }); }
-      for (let k = 0; k <= 16; k++) {
-        const f = k / 16, x = ex + (f - 0.5) * 0.3 * (e ? 1 : -1) * -1, y = ey + 0.12 + 0.035 * Math.sin(f * Math.PI) - (e ? f : 1 - f) * 0.01;
-        pts.push({ x, y, z: depth(x, y) + 0.02, t: 4 });
+      for (let row = 0; row < 2; row++) for (let k = 0; k <= 18; k++) {
+        const f = k / 18, x = ex + (f - 0.5) * 0.32 * (e ? -1 : 1), inner = e ? 1 - f : f;
+        const y = ey + 0.1 + 0.012 * Math.sin(f * Math.PI) - inner * 0.012 - row * 0.016;
+        pts.push({ x, y, z: depth(x, y) + 0.025, t: 4 });
       }
     });
     for (let k = 0; k <= 14; k++) { const y = 0.06 - k * 0.022; pts.push({ x: 0, y, z: depth(0, y) + 0.01, t: 7 }); }
@@ -73,6 +82,9 @@
       const x = -MW + (k / 28) * MW * 2, q = 1 - (x / MW) ** 2;
       pts.push({ x, y: MY + 0.018 + 0.016 * q + 0.008 * Math.cos(x * 28) * q, z: depth(x, MY) + 0.02, t: 5 });
       pts.push({ x, y: MY - 0.018 - 0.028 * q, z: depth(x, MY) + 0.02, t: 6, j: 1 });
+    }
+    for (let y = -0.88; y > -1.45; y -= 0.035) for (let a = 0; a < Math.PI * 2; a += 0.11) {      // Hals
+      pts.push({ x: 0.36 * Math.cos(a + rnd() * 0.05), y: y + (rnd() - 0.5) * 0.02, z: 0.3 * Math.sin(a) - 0.12, t: 10 });
     }
     for (let k = 0; k < 46; k++) pts.push({ a: rnd() * Math.PI * 2, r: 1.0 + rnd() * 0.3, y: (rnd() - 0.5) * 1.6, sp: 0.00012 + rnd() * 0.00018, t: 8 }); // schwebende Teilchen
     return pts;
@@ -167,8 +179,11 @@
         else if (p.t === 4) { y += browOff; s = 1.4; spr = SPR.w; a = 0.8; }
         else if (p.t === 5) { y += openS * 0.012; s = 1.5; spr = speaking ? SPR.w : alert ? SPR.o : SPR.c; }
         else if (p.t === 6) { y -= openS * 0.1; s = 1.5; spr = speaking ? SPR.w : alert ? SPR.o : SPR.c; }
-        else if (p.j) y -= openS * 0.1 * p.j;
+        else if (p.j && p.t !== 12) y -= openS * 0.1 * p.j;
         if (p.t === 7) { s = 1.2; a = 0.75; }
+        if (p.t === 10) { a = 0.45 * Math.min(1, Math.max(0, (y + 1.45) / 0.45)); s = 0.9; }
+        if (p.t === 11) { a = p.back ? 0.35 : 0.7; s = 0.85; }
+        if (p.t === 12) { a = 0.5; s = 0.7; y -= openS * 0.1 * (p.j || 0); }
         if (p.t === 9) a = 0.3;
       }
       const x1 = x * cyw + z * syw, z1 = -x * syw + z * cyw;
