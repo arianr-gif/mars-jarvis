@@ -42,8 +42,10 @@
      (wie ein 3D-Scan), das Gesicht bekommt Nase, Brauenbogen, Augenhöhlen, Wangen, Lippen, Kinn, Ohren. */
   const jawAt = (x, y) => Math.min(1, Math.max(0, (MY - 0.02 - y) / 0.09)) * Math.max(0, 1 - (Math.abs(x) / 0.44) ** 2);
   let G = null, mode = 'dots';
-  const HA = 0.74, HB = 1.0, HC = 0.86;                       // Halbachsen: Breite, Höhe, Tiefe
-  const narrow = (y) => (y < -0.1 ? 1 - 0.36 * Math.pow(Math.min(1, (-y - 0.1) / 0.9), 1.45) : 1 - 0.06 * Math.max(0, y - 0.55) / 0.45);
+  const HB = 1.0, HC = 0.86; let HA = 0.74;                       // Halbachsen: Breite, Höhe, Tiefe
+  const VAR = { jarvis: { jaw: 0.42, tri: true, eye: 1.08, ha: 0.72 }, stella: { jaw: 0.3, tri: false, eye: 1, ha: 0.76 } };
+  let V = VAR.jarvis;
+  const narrow = (y) => (y < -0.1 ? 1 - V.jaw * Math.pow(Math.min(1, (-y - 0.1) / 0.9), 1.45) : 1 - 0.06 * Math.max(0, y - 0.55) / 0.45);
   function bumps(x, y) {                                       // Gesichtsrelief (nur vorne)
     return 0.24 * g2(x, y, 0, -0.1, 0.06, 0.16) + 0.1 * g2(x, y, 0, -0.26, 0.075, 0.055)          // Nasenrücken, Spitze
       + 0.035 * (g2(x, y, -0.07, -0.3, 0.035, 0.03) + g2(x, y, 0.07, -0.3, 0.035, 0.03))           // Nasenflügel
@@ -54,7 +56,7 @@
       - 0.03 * (g2(x, y, -0.36, -0.36, 0.1, 0.12) + g2(x, y, 0.36, -0.36, 0.1, 0.12))              // Wangen leicht eingefallen
       + 0.05 * g2(x, y, 0, -0.44, 0.15, 0.035) + 0.045 * g2(x, y, 0, -0.56, 0.14, 0.035)           // Ober-/Unterlippe
       + 0.03 * g2(x, y, 0, -0.37, 0.03, 0.04)                                                       // Philtrum
-      + 0.08 * g2(x, y, 0, -0.84, 0.17, 0.08);                                                     // Kinn
+      + 0.05 * g2(x, y, 0, -0.82, 0.16, 0.07);                                                     // Kinn
   }
   function headPt(phi, lam) {                                  // phi: Breite (-pi/2..pi/2), lam: Länge (0 = vorne)
     const sphi = Math.sin(phi), y = HB * Math.sign(sphi) * Math.pow(Math.abs(sphi), 1.08), w = Math.pow(Math.cos(phi), 0.82) * narrow(y);
@@ -69,11 +71,13 @@
     return { x, y, z };
   }
   function frontPt(x, y) {                                     // Punkt auf der Gesichtsfläche zu (x, y)
-    const phi = Math.asin(Math.max(-1, Math.min(1, y / HB))), w = HA * Math.cos(phi) * narrow(y);
+    const yy = Math.max(-1, Math.min(1, y / HB)), sphi = Math.sign(yy) * Math.pow(Math.abs(yy), 1 / 1.08);
+    const phi = Math.asin(sphi), w = HA * Math.pow(Math.cos(phi), 0.82) * narrow(y);
     const lam = Math.asin(Math.max(-1, Math.min(1, x / Math.max(1e-3, w))));
     return headPt(phi, lam);
   }
   function buildMesh() {
+    V = F ? VAR.stella : VAR.jarvis; HA = V.ha;
     const NLAT = 54, NLON = 84, grid = [], neck = [];
     for (let i = 0; i <= NLAT; i++) {
       const phi = Math.PI / 2 - (i / NLAT) * (Math.PI / 2 + 1.22), row = [];
@@ -89,9 +93,12 @@
       }
       grid.push(row);
     }
-    for (let i = 0; i <= 10; i++) {                            // Hals
-      const y = -0.5 - i * 0.08, row = [];
-      for (let j = 0; j <= NLON; j++) { const lam = -Math.PI + (2 * Math.PI * j) / NLON; row.push({ x: 0.33 * Math.sin(lam), y, z: -0.2 + 0.34 * Math.cos(lam), j: 0, fade: Math.max(0, 1 - i / 9) ** 1.5 }); }
+    for (let i = 0; i <= 18; i++) {                            // Hals und Schultern (Vorderseite)
+      const v = i / 18, sm = v < 0.18 ? 0 : Math.min(1, (v - 0.18) / 0.4), s2 = sm * sm * (3 - 2 * sm), row = [];
+      for (let j = 0; j <= 32; j++) {
+        const u = -1 + 2 * j / 32;
+        row.push({ x: u * (0.31 + 0.78 * s2), y: -0.56 - 0.9 * v - 0.26 * s2 * u * u, z: -0.14 + (0.33 + 0.12 * s2) * Math.sqrt(Math.max(0, 1 - u * u * 0.95)), j: 0, fade: Math.max(0, 1 - Math.max(0, v - 0.5) / 0.5) ** 1.2 });
+      }
       neck.push(row);
     }
     return { grid, neck };
@@ -227,7 +234,7 @@
     }
 
     const sway = reduced ? 0 : Math.sin(now * 0.00045) * 0.18;
-    const yaw = (mode === 'mesh' ? 0.42 + sway * 0.6 : sway) + look.x * 0.3, pitch = -0.04 + look.y * 0.2 + (reduced ? 0 : Math.sin(now * 0.0006) * 0.03);
+    const yaw = (mode === 'mesh' ? sway * 0.8 : sway) + look.x * 0.3, pitch = -0.04 + look.y * 0.2 + (reduced ? 0 : Math.sin(now * 0.0006) * 0.03);
     const cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), F = 3.2;
     const scanY = 1.3 - (((now * 0.00035) % 1) * 2.6);
     const browOff = alert ? 0.025 : speaking ? 0.008 * Math.sin(now * 0.006) : 0;
@@ -272,7 +279,7 @@
   function drawMesh(ctx, now, o) {
     if (!G) G = buildMesh();
     const { cx, cy, R, cyw, syw, cp, sp, F, scanY, speaking, alert } = o;
-    const RR = R * 0.92, ocy = cy + R * 0.08;
+    const RR = R * 0.78, ocy = cy - R * 0.12;
     const proj = (x, y, z) => {
       const x1 = x * cyw + z * syw, z1 = -x * syw + z * cyw;
       const y1 = y * cp - z1 * sp, z2 = y * sp + z1 * cp, k = F / (F - z2);
@@ -300,6 +307,7 @@
         const f = Math.min(a.fade, c.fade);
         push(a, b, tag + i + ',' + j + 'h', light, f); push(d, c, tag + (i + 1) + ',' + j + 'h', light, f);
         push(a, d, tag + i + ',' + j + 'v', light, f); push(b, c, tag + i + ',' + (j + 1) + 'v', light, f);
+        if (V.tri && tag === 'g' && (i + j) % 1 === 0) push((i + j) % 2 ? a : b, (i + j) % 2 ? c : d, tag + i + ',' + j + 'd', light * 0.85, f);
       }
     };
     quads(N, 'n'); quads(P, 'g');
@@ -336,12 +344,20 @@
       const up = [], lo = [];
       for (let t = 0; t <= 18; t++) { const u = -1 + (2 * t) / 18, x = ex + u * ERX, h = Math.sqrt(Math.max(0, 1 - u * u)); up.push(onFace(x, ey + ERY * 1.15 * h * lid, 0.012)); lo.push(onFace(x, ey - ERY * 0.8 * h * lid, 0.012)); }
       line(up, '200,232,255', 0.6, lw); line(lo, '170,215,255', 0.4, lw * 0.8);
-      if (lid > 0.35) { const q = onFace(ex + look.x * 0.035, ey + look.y * 0.012, 0.03), r = R * 0.032 * q[3]; ctx.globalAlpha = 0.95; ctx.drawImage(speaking || alert ? SPR.w : SPR.o, q[0] - r, q[1] - r, r * 2, r * 2); }
+      if (lid > 0.3) {
+        const q = onFace(ex + look.x * 0.035, ey + look.y * 0.012, 0.03), r = R * 0.075 * V.eye * q[3];
+        ctx.globalAlpha = 0.55; ctx.drawImage(SPR.c, q[0] - r * 1.6, q[1] - r * 1.6, r * 3.2, r * 3.2);   // Leuchten
+        ctx.globalAlpha = 1; ctx.drawImage(alert ? SPR.w : SPR.o, q[0] - r * 0.55, q[1] - r * 0.55, r * 1.1, r * 1.1); // Iris
+        ctx.strokeStyle = 'rgba(150,215,255,0.9)'; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(q[0], q[1], r * 0.42, 0, Math.PI * 2); ctx.stroke();
+      }
     }
+    // Nase: Nasenflügel und Nasenspitze
+    for (const sg of [-1, 1]) { const pts = []; for (let t = 0; t <= 10; t++) { const a = Math.PI * (0.15 + 0.85 * t / 10), x = sg * (0.03 + 0.06 * Math.sin(a)), y = -0.29 + 0.045 * Math.cos(a); pts.push(onFace(x, y, 0.02)); } line(pts, '170,215,255', 0.8, lw); }
+    { const pts = []; for (let t = 0; t <= 8; t++) { const x = -0.035 + 0.07 * t / 8; pts.push(onFace(x, -0.315 - 0.012 * Math.sin(Math.PI * t / 8), 0.02)); } line(pts, '190,225,255', 0.7, lw); }
     // Lippen
-    const lip = (dy, drop) => { const pts = []; for (let t = 0; t <= 16; t++) { const x = -MW + (2 * MW * t) / 16, cur = 0.018 * Math.cos((x / MW) * Math.PI / 2); pts.push(onFace(x, MY + dy * cur - drop, 0.015)); } return pts; };
+    const lip = (dy, drop) => { const pts = []; for (let t = 0; t <= 20; t++) { const u = -1 + 2 * t / 20, x = u * MW, bow = dy > 0 ? 0.022 * Math.cos(u * Math.PI / 2) - 0.008 * Math.exp(-(u * u) / 0.02) + 0.006 * Math.exp(-((Math.abs(u) - 0.22) ** 2) / 0.01) : 0.026 * Math.cos(u * Math.PI / 2); pts.push(onFace(x, MY + (dy > 0 ? bow : -bow) - drop, 0.015)); } return pts; };
     line(lip(1, -0.003), speaking ? '235,245,255' : '175,218,255', 0.9, lw * 1.2);
-    line(lip(-1.3, openS * 0.1), speaking ? '235,245,255' : '175,218,255', 0.8, lw * 1.2);
+    line(lip(-1, openS * 0.1), speaking ? '235,245,255' : '175,218,255', 0.8, lw * 1.2);
   }
 
   function onPointer(e) {
@@ -353,5 +369,5 @@
   window.addEventListener('pointermove', onPointer, { passive: true });
   window.addEventListener('pointerdown', onPointer, { passive: true });
 
-  MJ.Face = { setMode: (m) => { mode = m === 'mesh' ? 'mesh' : 'dots'; }, svg, refresh, setFemale: (b) => { b = !!b; if (b !== F) { F = b; P = null; } }, word: () => { pulse = Math.min(0.6, pulse + 0.45); } };
+  MJ.Face = { setMode: (m) => { mode = m === 'mesh' ? 'mesh' : 'dots'; }, svg, refresh, setFemale: (b) => { b = !!b; if (b !== F) { F = b; P = null; G = null; } }, word: () => { pulse = Math.min(0.6, pulse + 0.45); } };
 })();
