@@ -56,5 +56,16 @@
     return { reply: 'JARVIS X braucht zu lange. Ich habe aufgehört zu warten.', error: 'timeout' };
   }
 
-  MJ.Agent = { available, run, ping: () => call('/ping', null, 2000), pending: () => pending };
+  /* Kopplung: JARVIS X zeigt am PC „Jarvis verbinden? Ja/Nein“ und gibt nach Ja den Schlüssel heraus */
+  async function pair() {
+    let r;
+    try {
+      const res = await fetch(BASE + '/pair', { method: 'GET' , signal: AbortSignal.timeout ? AbortSignal.timeout(120000) : undefined });
+      r = await res.json();
+    } catch (e) { throw new Error('JARVIS X läuft nicht. Starte ihn mit dem Desktop-Symbol „JARVIS X“ und versuch es nochmal.'); }
+    if (r.ok && r.token) { MJ.Helper.setToken(r.token); checked = 0; return true; }
+    throw new Error(r.error === 'denied' ? 'Am PC wurde „Nein“ geklickt.' : r.error === 'busy' ? 'Am PC ist schon ein Bestätigungsfenster offen.' : 'Verbinden hat nicht geklappt.');
+  }
+
+  MJ.Agent = { pair, available, run, ping: () => call('/ping', null, 2000), pending: () => pending };
 })();

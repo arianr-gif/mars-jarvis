@@ -59,6 +59,38 @@ def tokens() -> set:
 
 
 TOKENS = tokens()
+
+
+def main_token() -> str:
+    """Der Schlüssel, den Jarvis bekommen soll: der neueste vom PC-Helfer, sonst der eigene."""
+    home = os.path.expanduser("~")
+    files = glob.glob(os.path.join(home, "Downloads", "Jarvis-PC-Helfer*", "**", "token.txt"), recursive=True)
+    files += glob.glob(os.path.join(home, "Desktop", "Jarvis-PC-Helfer*", "**", "token.txt"), recursive=True)
+    files += glob.glob(os.path.join(HERE, "token.txt"))
+    files.sort(key=os.path.getmtime, reverse=True)
+    for f in files:
+        try:
+            t = open(f, encoding="utf-8-sig").read().strip()
+            if t in TOKENS:
+                return t
+        except OSError:
+            pass
+    return next(iter(TOKENS))
+
+
+PAIR_LOCK = threading.Lock()
+
+
+def confirm_pairing() -> bool:
+    """Zeigt auf dem PC ein Windows-Fenster: Darf sich Jarvis verbinden? (Ja/Nein)"""
+    if os.name != "nt":
+        return False
+    MB_YESNO, MB_ICONQUESTION, MB_TOPMOST, MB_SETFOREGROUND = 0x4, 0x20, 0x40000, 0x10000
+    r = ctypes.windll.user32.MessageBoxW(
+        0, "Deine Jarvis-Webseite möchte sich mit diesem PC verbinden (PC-Helfer und JARVIS X).\n\n"
+           "Nur auf Ja klicken, wenn du das gerade selbst in Jarvis angeklickt hast.",
+        "Jarvis verbinden?", MB_YESNO | MB_ICONQUESTION | MB_TOPMOST | MB_SETFOREGROUND)
+    return r == 6
 JOBS = {}
 LOCK = threading.Lock()  # immer nur eine Aufgabe gleichzeitig am Bildschirm
 
@@ -170,9 +202,23 @@ class H(BaseHTTPRequestHandler):
             return {}
 
     def do_GET(self):
+        path, _, q = self.path.partition("?")
+        if path == "/pair":  # Kopplung: nur die Jarvis-Webseite, nur nach "Ja" am PC
+            if self.headers.get("Origin", "") not in ORIGINS:
+                return self.send(403, {"ok": False, "error": "origin"})
+            if not PAIR_LOCK.acquire(blocking=False):
+                return self.send(429, {"ok": False, "error": "busy"})
+            try:
+                print("Kopplungsanfrage von Jarvis – bitte am PC bestätigen.")
+                if confirm_pairing():
+                    print("Kopplung bestätigt.")
+                    return self.send(200, {"ok": True, "token": main_token()})
+                print("Kopplung abgelehnt.")
+                return self.send(200, {"ok": False, "error": "denied"})
+            finally:
+                PAIR_LOCK.release()
         if not self.ok():
             return
-        path, _, q = self.path.partition("?")
         if path == "/ping":
             return self.send(200, {"ok": True, "name": "JARVIS X", "version": 1, "busy": _current["job"] is not None})
         if path == "/job":

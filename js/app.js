@@ -541,6 +541,13 @@
   function fillHelper() { $('#hpToken').value = ''; $('#hpToken').placeholder = Helper.configured() ? '✓ Schlüssel gespeichert (zum Ändern neu einfügen)' : 'Schlüssel aus dem schwarzen Fenster'; }
   $('#hpToken').addEventListener('change', (e) => { if (e.target.value.trim()) { Helper.setToken(e.target.value); fillHelper(); toast('Schlüssel gespeichert – Jarvis merkt ihn sich, auch auf deinen anderen Geräten (über dein Google Drive).', { type: 'ok', ms: 6000 }); } });
   $('#hpForget').addEventListener('click', () => { Helper.setToken(''); fillHelper(); hpStatus('', false); toast('PC-Helfer-Schlüssel entfernt.'); });
+  $('#hpPair').addEventListener('click', async () => {
+    const b = $('#hpPair'); b.disabled = true;
+    hpStatus('Schau auf deinen PC: Dort fragt ein Fenster „Jarvis verbinden?“ – klick auf Ja.', false);
+    try { await Agent.pair(); fillHelper(); $('#hpTest').click(); toast('Verbunden! Jarvis hat sich den Schlüssel geholt und merkt ihn sich.', { type: 'ok', ms: 6000 }); }
+    catch (e) { hpStatus(e.message, false); }
+    b.disabled = false;
+  });
   $('#hpTest').addEventListener('click', async () => {
     const k = $('#hpToken').value.trim(); if (k) Helper.setToken(k); fillHelper();
     if (!Helper.configured()) { hpStatus('Bitte zuerst den Schlüssel einfügen.', false); return; }
