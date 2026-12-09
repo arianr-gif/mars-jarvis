@@ -90,6 +90,24 @@
 
   const JOKES = ['Warum können Geister so schlecht lügen? Weil man durch sie hindurchsieht.', 'Treffen sich zwei Magneten. Sagt der eine: Was soll ich heute bloß anziehen?', 'Was macht ein Pirat am Computer? Er drückt die Enter-Taste.', 'Ich wollte einen Witz über Zeitreisen erzählen. Aber euch hat er nicht gefallen.', 'Warum ist der Mathematiker traurig? Er hat zu viele Probleme.', 'Was sagt ein Bit zum anderen? Wir sehen uns im Bus.', 'Warum nehmen Programmierer ihre Brille ab? Weil sie nicht C sharp sehen können.'];
 
+  /* ---------- Datum/Uhrzeit aus Sprache ---------- */
+  const WD = { sonntag: 0, montag: 1, dienstag: 2, mittwoch: 3, donnerstag: 4, freitag: 5, samstag: 6 };
+  function parseWhen(raw) {
+    let t = ' ' + raw + ' ', d = new Date(), hasDay = false, h = null, mi = 0, dur = 60;
+    const cut = (re) => { const m = t.match(re); if (m) t = t.replace(m[0], ' '); return m; };
+    let m;
+    if ((m = cut(/\s(?:für\s)?(\d+(?:[.,]5)?)\s?(stunden?|std|minuten?|min)\s/i))) dur = Math.round(parseFloat(m[1].replace(',', '.')) * (/^st/i.test(m[2]) ? 60 : 1));
+    if ((m = cut(/\s(?:um|ab|gegen)\s(\d{1,2})(?:[:.](\d{2}))?(?:\s?uhr)?(?:\s(morgens|vormittags|nachmittags|abends|nachts))?\s/i))) { h = +m[1]; mi = +(m[2] || 0); if (/nachmittags|abends/i.test(m[3] || '') && h < 12) h += 12; }
+    else if ((m = cut(/\s(\d{1,2})[:.](\d{2})(?:\s?uhr)?\s/i)) || (m = cut(/\s(\d{1,2})\suhr\s/i))) { h = +m[1]; mi = +(m[2] || 0); }
+    if ((m = cut(/\s(?:am\s)?(\d{1,2})\.\s?(\d{1,2})\.(?:\s?(\d{2,4}))?\s/))) { const y = m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : d.getFullYear(); d = new Date(y, +m[2] - 1, +m[1]); if (!m[3] && d < new Date(new Date().toDateString())) d.setFullYear(y + 1); hasDay = true; }
+    else if ((m = cut(/\s(übermorgen|morgen|heute)\s/i))) { d.setDate(d.getDate() + (/über/i.test(m[1]) ? 2 : /morgen/i.test(m[1]) ? 1 : 0)); hasDay = true; }
+    else if ((m = cut(/\s(?:am\s|nächsten\s|kommenden\s)?(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)\s/i))) { const w = WD[m[1].toLowerCase()]; let add = (w - d.getDay() + 7) % 7; if (!add) add = 7; d.setDate(d.getDate() + add); hasDay = true; }
+    const title = cap(clean(t.replace(/\s(?:am|um|für|den|die|das|einen|einen termin|termin)\s*$/i, ' ').replace(/^\s*(?:für|zum|zur|beim|einen|termin)\s+/i, ''))).replace(/\s{2,}/g, ' ');
+    if (!hasDay && h == null) return null;
+    const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h == null ? 0 : h, mi);
+    return { title, start: +start, allDay: h == null, minutes: dur };
+  }
+
   /* ---------- Einkaufsliste (als Aufgaben mit 🛒) ---------- */
   const SHOP = '🛒 ';
   const shopItems = () => MJ.Tasks.open().filter((t) => String(t.title || '').startsWith(SHOP));
@@ -209,6 +227,15 @@
     [rx('^(?:stopp?(?:e)?|beende|lösch(?:e)?|abbrechen|brich(?: den| alle)? .* ab|cancel|stop)(?: (?:den|die|alle|meine|the|all))? (?:timer|wecker|erinnerungen?|alarm|timers)(?: ab)?$'), () => ({ action: 'timer_stop', reply: '' })],
     [rx('^(?:aus|stopp?|ruhe|ok(?:ay)?|danke)$'), () => (MJ.App && MJ.App.ringing && MJ.App.ringing() ? { action: 'timer_stop', reply: '' } : null)],
     [rx('^(?:wie lange (?:noch|läuft (?:der|mein) timer(?: noch)?)|(?:welche|meine) (?:timer|wecker|erinnerungen)|timer status|how long (?:is )?left)$'), () => ({ action: 'timer_list', reply: '' })],
+    // ---- Mails ----
+    [rx('^(?:hab(?:e)? ich|gibt es|sind)(?: (?:neue|ungelesene))? (?:e-?mails?|mails?|nachrichten in gmail)(?: (?:bekommen|da))?$|^(?:neue|ungelesene) (?:e-?mails?|mails?)$|^(?:check|prüf(?:e)?) (?:meine )?(?:e-?mails?|mails?)$|^(?:any )?new (?:e-?)?mails?$'), () => ({ action: 'mail', reply: '' })],
+    [rx('^(?:lies|lese)(?: mir)?(?: meine| die)?(?: neuen| ungelesenen| letzten)? (?:e-?mails?|mails?)(?: vor)?$|^read (?:my )?(?:e-?)?mails?$'), () => ({ action: 'mail', read: true, reply: '' })],
+    [rx('^wie ?viele? (?:ungelesene |neue )?(?:e-?mails?|mails?)(?: hab(?:e)? ich)?$'), () => ({ action: 'mail', reply: '' })],
+    // ---- Kalender ----
+    [rx('^(?:was|welche termine?)(?: steht| stehen| habe ich| hab ich)?(?: heute| morgen| übermorgen)? (?:im kalender|an terminen|termine)(?: heute| morgen| übermorgen)?$|^(?:welche|meine) termine(?: habe ich)?(?: heute| morgen| übermorgen| diese woche)?$|^(?:hab(?:e)? ich|habe ich) (?:heute |morgen |übermorgen )?(?:einen )?termine?(?: heute| morgen| übermorgen)?$|^termine(?: heute| morgen| übermorgen)?$|^kalender(?: heute| morgen)?$'), (m) => ({ action: 'cal', offset: /übermorgen/i.test(m[0]) ? 2 : /morgen/i.test(m[0]) ? 1 : 0, reply: '' })],
+    [rx('^(?:was ist |wann ist )?(?:mein )?nächste[rn]? termin$|^what(?:\'s| is) my next (?:event|appointment)$'), () => ({ action: 'cal', next: true, reply: '' })],
+    [rx('^(?:trag(?:e)?(?: mir)?(?: einen)?(?: neuen)? termin(?: ein)?|neuer termin|termin (?:eintragen|anlegen|erstellen)|erstell(?:e)?(?: einen)? termin|leg(?:e)?(?: einen)? termin an|plane?(?: einen termin)?)\\s*[:,-]?\\s+(.+?)(?: ein)?$'), (m) => { const w = parseWhen(m[1]); return w ? { action: 'cal_add', ...w, title: w.title || 'Termin', reply: '' } : { reply: T('Wann soll der Termin sein? Sag zum Beispiel: Termin Zahnarzt morgen um 15 Uhr.', 'When?') }; }],
+    [rx('^termin (.+)$'), (m) => { const w = parseWhen(m[1]); return w && w.title ? { action: 'cal_add', ...w, reply: '' } : null; }],
     // ---- Wetter ----
     [rx('^(?:wie (?:ist|wird)|was sagt|zeig(?:e)?(?: mir)?) (?:das |der )?wetter(?:bericht)?(?: (heute|morgen|übermorgen))?(?: (?:in|für) (.+?))?(?: (heute|morgen|übermorgen))?$'), (m) => ({ action: 'weather', day: m[1] || m[3] || 'heute', city: clean(m[2] || ''), reply: '' })],
     [rx('^wetter(?: (heute|morgen))?(?: (?:in|für) (.+?))?(?: (heute|morgen))?$'), (m) => ({ action: 'weather', day: m[1] || m[3] || 'heute', city: clean(m[2] || ''), reply: '' })],
@@ -255,6 +282,10 @@
     [rx('^(?:such(?:e)?|finde?|durchsuche)(?: in)?(?: (?:meinen|meine|den|die))? notiz(?:en)?\\s+(?:nach |zu |über |mit )?(.+)$'), (m) => searchNotes(m[1])],
     [rx('^notizen (?:über|zu|mit|zum thema) (.+)$'), (m) => searchNotes(m[1])],
     [rx('^(?:search|find|look for)(?: in)?(?: my)? notes? (?:for |about )?(.+)$'), (m) => searchNotes(m[1])],
+    [rx('^(?:lies|lese)(?: mir)?(?: (?:die|meine))? (?:letzte|neueste) notiz(?: vor)?$|^read (?:my )?(?:last|latest) note$'), () => { const n = MJ.Notes.latest(); return { reply: n ? T('Deine letzte Notiz: ', 'Your last note: ') + MJ.Notes.speakable(n.text) : T('Du hast noch keine Notizen.', 'You have no notes yet.') }; }],
+    [rx('^(?:lies|lese)(?: mir)?(?: die)? notiz (?:über |zu |mit |zum thema )?(.+?)(?: vor)?$'), (m) => { const n = MJ.Notes.find(m[1]); return { reply: n ? MJ.Notes.speakable(n.text) : T(`Ich finde keine Notiz zu ${clean(m[1])}.`, 'Note not found.') }; }],
+    [rx('^(?:(?:mach|erstell|leg)(?:e)?(?: mir)? (?:eine )?(?:neue )?checkliste|neue checkliste|checkliste)(?: (?:für|namens|zu|mit dem namen))? (.+?)(?:\\s*[:,]\\s*|\\s+mit\\s+)(.+)$'), (m) => { const items = m[2].split(/\s*(?:,|\bund\b)\s*/i).map((x) => cap(clean(x))).filter(Boolean); MJ.Notes.create(`# ${cap(clean(m[1]))}\n` + items.map((x) => `- [ ] ${x}`).join('\n')); return { reply: T(`Checkliste ${cap(clean(m[1]))} mit ${items.length} Punkten angelegt.`, 'Checklist created.') }; }],
+    [rx('^(?:hefte|pinne)(?: die)?(?: (letzte|neueste))? notiz(?: (?:über |zu )?(.+?))? an$'), (m) => { const n = m[2] ? MJ.Notes.find(m[2]) : MJ.Notes.latest(); if (!n) return { reply: T('Ich finde die Notiz nicht.', 'Note not found.') }; MJ.Notes.set(n.id, { pinned: true }); return { reply: T('Notiz angeheftet.', 'Note pinned.') }; }],
     [rx('^(?:lösch(?:e)?|entfern(?:e)?)(?: die)? (?:letzte|neueste) notiz$'), () => deleteNote('last')],
     [rx('^(?:delete|remove)(?: the)? (?:last|latest) note$'), () => deleteNote('last')],
     [rx('^(?:lösch(?:e)?|entfern(?:e)?)(?: die)? notiz$W\\s+(?:über |zu |mit )?(.+)$'), (m) => deleteNote(m[1])],

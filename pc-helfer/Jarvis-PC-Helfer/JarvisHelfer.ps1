@@ -227,7 +227,7 @@ while ($listener.IsListening) {
 
     $path = $req.Url.AbsolutePath.TrimEnd('/')
     if ($path -eq '/ping') {
-      Send $ctx 200 @{ ok = $true; name = 'Jarvis PC-Helfer'; version = 4 }
+      Send $ctx 200 @{ ok = $true; name = 'Jarvis PC-Helfer'; version = 6 }
     }
     elseif ($path -eq '/apps') {
       $list = @(Get-Apps | ForEach-Object { @{ key = $_.key; label = $_.label } })
@@ -279,6 +279,21 @@ while ($listener.IsListening) {
       foreach ($p in $procs) { try { $p.Refresh(); if (-not $p.HasExited) { $p.Kill() } } catch {} }
       Write-Host ("  {0}  geschlossen: {1}" -f (Get-Date -Format 'HH:mm:ss'), $label)
       Send $ctx 200 @{ ok = $true; label = $label }
+    }
+    elseif ($path -eq '/ics' -and $req.HttpMethod -eq 'POST') {
+      # Kalender (iCloud/ICS) für Jarvis laden – nur bekannte Kalender-Anbieter erlaubt
+      $reader = New-Object System.IO.StreamReader($req.InputStream, [System.Text.Encoding]::UTF8)
+      $body = $reader.ReadToEnd() | ConvertFrom-Json
+      $u = ([string]$body.url).Trim() -replace '^webcal://', 'https://'
+      $okHost = $false
+      try { $h = ([Uri]$u).Host.ToLower(); $okHost = ($u.StartsWith('https://')) -and ($h.EndsWith('.icloud.com') -or $h -eq 'calendar.google.com' -or $h.EndsWith('.outlook.com') -or $h -eq 'outlook.live.com' -or $h.EndsWith('.office365.com')) } catch {}
+      if (-not $okHost) { Send $ctx 200 @{ ok = $false; error = 'host' }; continue }
+      try {
+        $r = Invoke-WebRequest -Uri $u -UseBasicParsing -TimeoutSec 15
+        $txt = if ($r.Content -is [byte[]]) { [System.Text.Encoding]::UTF8.GetString($r.Content) } else { [string]$r.Content }
+        Write-Host ("  {0}  Kalender geladen ({1} KB)" -f (Get-Date -Format 'HH:mm:ss'), [math]::Round($txt.Length / 1024))
+        Send $ctx 200 @{ ok = $true; text = $txt }
+      } catch { Send $ctx 200 @{ ok = $false; error = 'fetch' } }
     }
     elseif ($path -eq '/do' -and $req.HttpMethod -eq 'POST') {
       $reader = New-Object System.IO.StreamReader($req.InputStream, [System.Text.Encoding]::UTF8)

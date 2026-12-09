@@ -54,6 +54,7 @@
     open: (name) => call('/open', { name }, 15000),
     doAction: (action, args, ms) => call('/do', { action, ...(args || {}) }, ms),
     close: (name) => call('/close', { name }, 15000),
+    ics: async (url) => { const r = await call('/ics', { url }, 20000); if (!r.ok) throw new Error(r.error === 'host' ? 'Diese Kalender-Adresse ist nicht erlaubt.' : 'Kalender konnte nicht geladen werden.'); return r.text; },
     isIOS: /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
     shortcutUrl: (name) => 'shortcuts://run-shortcut?name=' + encodeURIComponent(name)
   };

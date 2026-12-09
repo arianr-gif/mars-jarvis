@@ -80,7 +80,7 @@
     $('#stTasks').textContent = open.length;
     $('#stHigh').textContent = hi.length;
     const notes = MJ.Notes.list().slice(0, 5);
-    $('#homeNotes').innerHTML = notes.length ? notes.map((n) => `<li><span class="txt">${esc(n.text)}</span><time>${esc(ago(n.created))}</time></li>`).join('')
+    $('#homeNotes').innerHTML = notes.length ? notes.map((n) => `<li class="hn c-${esc(n.color || 'none')}"><span class="txt">${n.pinned ? '📌 ' : ''}${esc(MJ.Notes.speakable(n.text))}</span><time>${esc(ago(n.created))}</time></li>`).join('')
       : '<li class="empty">Noch keine Notizen. Sag „Jarvis, notiere …“</li>';
     const tasks = open.slice(0, 5);
     $('#homeTasks').innerHTML = tasks.length ? tasks.map((t) => `<li><i class="pdot p-${esc(t.priority)}"></i><span class="txt">${esc(t.title)}</span></li>`).join('')
@@ -91,16 +91,31 @@
   }
 
   /* ---------- Notizen ---------- */
+  const nf = { tag: '', pinned: false, color: '' };
+  function noteFilter(f) { Object.assign(nf, f); notes(); }
   function notes() {
     const q = $('#noteSearch').value.trim();
-    const all = MJ.Notes.list(), list = MJ.Notes.search(q);
-    $('#noteCount').textContent = q ? `${list.length} von ${all.length}` : `${all.length}`;
-    $('#noteList').innerHTML = list.length ? list.map((n) => `
-      <li class="card" data-id="${esc(n.id)}">
-        <div class="body">${highlight(n.text, q)}<span class="meta">${esc(ago(n.created))}${n.updated && n.updated - n.created > 2000 ? ' · bearbeitet ' + esc(ago(n.updated)) : ''}</span></div>
-        <div class="acts"><button class="mini-btn" data-act="edit" title="Bearbeiten" aria-label="Notiz bearbeiten">${IC.edit}</button><button class="mini-btn del" data-act="del" title="Löschen" aria-label="Notiz löschen">${IC.del}</button></div>
-      </li>`).join('')
-      : `<li class="empty">${q ? 'Keine Notiz passt zu dieser Suche.' : 'Noch keine Notizen – schreib links eine oder sag „Jarvis, notiere …“.'}</li>`;
+    const all = MJ.Notes.list(), list = MJ.Notes.search(q, nf.tag, nf.pinned, nf.color);
+    $('#noteCount').textContent = list.length === all.length ? `${all.length}` : `${list.length} von ${all.length}`;
+    const tags = MJ.Notes.allTags().slice(0, 14), cols = Object.keys(MJ.Notes.COLORS).filter(Boolean);
+    $('#noteFilter').innerHTML = `<button class="chip ${!nf.tag && !nf.pinned && !nf.color ? 'on' : ''}" data-f="all">Alle</button><button class="chip ${nf.pinned ? 'on' : ''}" data-f="pin">📌 Angeheftet</button>`
+      + cols.map((c) => `<button class="chip dot c-${c} ${nf.color === c ? 'on' : ''}" data-f="color" data-v="${c}" title="${MJ.Notes.COLORS[c]}"></button>`).join('')
+      + tags.map((t) => `<button class="chip ${nf.tag === t ? 'on' : ''}" data-f="tag" data-v="${esc(t)}">#${esc(t)}</button>`).join('');
+    $('#noteList').innerHTML = list.length ? list.map((n) => {
+      const pr = MJ.Notes.progress(n.text);
+      return `
+      <li class="card ncard c-${esc(n.color || 'none')} ${n.pinned ? 'pinned' : ''}" data-id="${esc(n.id)}">
+        <div class="body">${MJ.Notes.render(n.text, q)}<span class="meta">${n.pinned ? '📌 ' : ''}${esc(ago(n.created))}${n.updated && n.updated - n.created > 2000 ? ' · bearbeitet ' + esc(ago(n.updated)) : ''}${pr ? ` · ☑ ${pr.done}/${pr.all}` : ''}</span></div>
+        <div class="acts">
+          <button class="mini-btn" data-act="pin" title="${n.pinned ? 'Lösen' : 'Anheften'}" aria-label="Anheften">📌</button>
+          <button class="mini-btn" data-act="color" title="Farbe ändern" aria-label="Farbe ändern">🎨</button>
+          <button class="mini-btn" data-act="read" title="Vorlesen" aria-label="Vorlesen">🔊</button>
+          <button class="mini-btn" data-act="copy" title="Kopieren" aria-label="Kopieren">⧉</button>
+          <button class="mini-btn" data-act="edit" title="Bearbeiten" aria-label="Notiz bearbeiten">${IC.edit}</button>
+          <button class="mini-btn del" data-act="del" title="Löschen" aria-label="Notiz löschen">${IC.del}</button>
+        </div>
+      </li>`; }).join('')
+      : `<li class="empty">${q || nf.tag || nf.pinned || nf.color ? 'Keine Notiz passt zu diesem Filter.' : 'Noch keine Notizen – schreib links eine oder sag „Jarvis, notiere …“.'}</li>`;
   }
 
   /* ---------- Aufgaben ---------- */
@@ -176,5 +191,5 @@
     $('#disconnectBtn').disabled = !st.connected && !st.expired;
   }
 
-  MJ.UI = { reactorSVG, voiceState, clock, home, notes, tasks, memory, history, sync, account, setTaskFilter, setMemEditing, IC };
+  MJ.UI = { reactorSVG, voiceState, clock, home, notes, noteFilter, tasks, memory, history, sync, account, setTaskFilter, setMemEditing, IC };
 })();

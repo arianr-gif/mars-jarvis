@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=14">
+<link rel="stylesheet" href="css/style.css?v=16">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body data-voice="idle">
@@ -88,42 +88,83 @@
 
     <!-- ===== START ===== -->
     <section class="view" id="view-home" data-title="Start" data-sub="System online">
-      <div class="stage">
-        <div class="stage-face">
-          <div class="reactor" id="reactorHome"></div>
+      <div class="home-bar" id="homeBar" hidden>
+        <b>Startseite anpassen</b>
+        <label>Widget hinzufügen <select id="wAdd"><option value="">– wählen –</option></select></label>
+        <label>Gesicht <select id="hFace"><option value="center">Mitte</option><option value="left">Links</option><option value="right">Rechts</option><option value="off">Ausblenden</option></select></label>
+        <label>Hintergrund <select id="hBg"><option value="grid">Raster</option><option value="stars">Sterne</option><option value="aurora">Polarlicht</option><option value="plain">Schlicht schwarz</option><option value="image">Eigenes Bild</option></select></label>
+        <input id="hBgUrl" type="url" placeholder="Bild-Adresse (https://…)" hidden>
+        <button class="btn" id="hReset" type="button">Zurücksetzen</button>
+        <button class="btn primary" id="hDone" type="button">Fertig</button>
+      </div>
+      <div class="stage2" id="stage" data-face="center">
+        <div class="hcol" id="colL" data-col="L"></div>
+        <div class="hmid">
+          <div class="stage-face"><div class="reactor" id="reactorHome"></div></div>
+          <div class="hcol" id="colC" data-col="C"></div>
         </div>
+        <div class="hcol" id="colR" data-col="R"></div>
+        <button class="home-edit-btn" id="homeEdit" type="button" title="Startseite anpassen">✎ Anpassen</button>
+      </div>
 
-        <div class="stage-bl panel hud" data-w="bl">
-          <div data-w="clock"><div class="clock" id="clock">--:--</div>
+      <div id="widgetStore" hidden>
+        <div class="panel hud widget" data-widget="clock" data-name="Uhr & Begrüßung">
+          <div class="clock" id="clock">--:--</div>
           <div class="date" id="dateLine"></div>
           <h2 id="greeting">Guten Abend.</h2>
-          <p class="dim" id="briefing">Alle Systeme bereit.</p></div>
-          <div data-w="timers" id="homeTimers" hidden></div>
-          <div data-w="tasks"><div class="ph"><h3>Steht an</h3><button class="link" data-go="tasks">Alle</button></div>
-          <ul class="mini" id="homeTasks"></ul></div>
-          <div data-w="notes"><div class="ph"><h3>Notizen</h3><button class="link" data-go="notes">Alle</button></div>
-          <ul class="mini" id="homeNotes"></ul></div>
+          <p class="dim" id="briefing">Alle Systeme bereit.</p>
         </div>
-
-        <form class="panel cmd stage-cmd" id="cmdFormHome" autocomplete="off">
+        <div class="panel widget" data-widget="timers" data-name="Timer">
+          <div class="ph"><h3>Timer</h3></div><div id="homeTimers"></div>
+        </div>
+        <div class="panel widget" data-widget="tasks" data-name="Aufgaben">
+          <div class="ph"><h3>Steht an</h3><button class="link" data-go="tasks">Alle</button></div>
+          <ul class="mini" id="homeTasks"></ul>
+        </div>
+        <div class="panel widget" data-widget="notes" data-name="Notizen">
+          <div class="ph"><h3>Notizen</h3><button class="link" data-go="notes">Alle</button></div>
+          <ul class="mini" id="homeNotes"></ul>
+        </div>
+        <div class="panel widget" data-widget="weather" data-name="Wetter">
+          <div class="ph"><h3>Wetter</h3><span class="hint" id="wWeatherCity"></span></div>
+          <div id="wWeather" class="wweather"><span class="hint">Lädt …</span></div>
+        </div>
+        <div class="panel widget" data-widget="calendar" data-name="Termine">
+          <div class="ph"><h3>Termine</h3><button class="link" data-act="calSetup">Kalender</button></div>
+          <ul class="mini" id="wCal"></ul>
+        </div>
+        <div class="panel widget" data-widget="mail" data-name="E-Mails">
+          <div class="ph"><h3>E-Mails <small id="wMailCount"></small></h3><a class="link" href="https://mail.google.com" target="_blank" rel="noopener">Gmail</a></div>
+          <ul class="mini" id="wMail"></ul>
+        </div>
+        <div class="panel widget" data-widget="shop" data-name="Einkaufsliste">
+          <div class="ph"><h3>Einkaufsliste</h3></div>
+          <ul class="mini" id="wShop"></ul>
+          <form class="wform" id="wShopForm"><input id="wShopIn" placeholder="Hinzufügen …" autocomplete="off"><button class="btn" type="submit">+</button></form>
+        </div>
+        <div class="panel widget" data-widget="quick" data-name="Schnellstart">
+          <div class="ph"><h3>Schnellstart</h3><button class="link" data-go="settings" data-settab="cmds">Bearbeiten</button></div>
+          <div class="quick" id="wQuick"></div>
+        </div>
+        <div class="stats widget" data-widget="stats" data-name="Zähler">
+          <button class="stat panel" data-go="notes"><span>Notizen</span><b id="stNotes">0</b></button>
+          <button class="stat panel" data-go="tasks"><span>Offen</span><b id="stTasks">0</b></button>
+          <button class="stat panel" data-go="tasks"><span>Wichtig</span><b id="stHigh" class="mars">0</b></button>
+          <button class="stat panel" data-go="memory"><span>Gedächtnis</span><b id="stDrive">Lokal</b></button>
+        </div>
+        <div class="panel log-panel widget" data-widget="log" data-name="Protokoll">
+          <div class="ph"><h3>Protokoll</h3><button class="link" data-go="voice">Konsole</button></div>
+          <ul class="log" id="homeLog"></ul>
+        </div>
+        <form class="panel cmd widget" id="cmdFormHome" autocomplete="off" data-widget="cmd" data-name="Befehlszeile">
           <input id="cmdHome" type="text" enterkeyhint="send" placeholder="Befehl, z. B. „notiere Blockchain-Idee“" aria-label="Befehl eingeben">
           <button class="icon-btn" type="button" data-ptt title="Gedrückt halten zum Sprechen">
             <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
           </button>
           <button class="btn primary" type="submit">Ausführen</button>
         </form>
-
-        <div class="stage-br">
-          <div class="stats" data-w="stats">
-            <button class="stat panel" data-go="notes"><span>Notizen</span><b id="stNotes">0</b></button>
-            <button class="stat panel" data-go="tasks"><span>Offen</span><b id="stTasks">0</b></button>
-            <button class="stat panel" data-go="tasks"><span>Wichtig</span><b id="stHigh" class="mars">0</b></button>
-            <button class="stat panel" data-go="memory"><span>Gedächtnis</span><b id="stDrive">Lokal</b></button>
-          </div>
-          <div class="panel log-panel" data-w="log">
-            <div class="ph"><h3>Protokoll</h3><button class="link" data-go="voice">Konsole</button></div>
-            <ul class="log" id="homeLog"></ul>
-          </div>
+        <div class="panel widget" data-widget="clockbig" data-name="Große Uhr">
+          <div class="bigclock" id="bigClock">--:--</div>
         </div>
       </div>
     </section>
@@ -133,8 +174,21 @@
       <div class="split">
         <form class="panel hud composer" id="noteForm">
           <h3>Neue Notiz</h3>
-          <textarea id="noteInput" rows="5" placeholder="Idee, Gedanke, Link …"></textarea>
-          <div class="row"><span class="hint">⌘ + Enter speichert</span><button class="btn primary" type="submit">Notiz speichern</button></div>
+          <div class="ntools" role="toolbar" aria-label="Formatierung">
+            <button type="button" class="nt" data-ins="- [ ] " title="Checkliste">☑ Checkliste</button>
+            <button type="button" class="nt" data-ins="# " title="Überschrift">H Überschrift</button>
+            <button type="button" class="nt" data-ins="- " title="Liste">• Liste</button>
+            <button type="button" class="nt" data-wrap="**" title="Fett"><b>B</b></button>
+            <button type="button" class="nt" data-wrap="*" title="Kursiv"><i>I</i></button>
+            <button type="button" class="nt" data-ins="#" title="Tag">#Tag</button>
+            <button type="button" class="nt" id="noteDictate" title="Diktieren">🎤 Diktieren</button>
+          </div>
+          <textarea id="noteInput" rows="7" placeholder="Idee, Gedanke, Link … &#10;- [ ] Checklisten-Punkt&#10;#schule #ideen"></textarea>
+          <div class="ncolors" id="noteColors" role="radiogroup" aria-label="Farbe">
+            <button type="button" data-c="" class="on" title="Keine"></button><button type="button" data-c="blue" title="Blau"></button><button type="button" data-c="green" title="Grün"></button><button type="button" data-c="yellow" title="Gelb"></button><button type="button" data-c="orange" title="Orange"></button><button type="button" data-c="red" title="Rot"></button><button type="button" data-c="purple" title="Lila"></button>
+            <label class="switch small"><input type="checkbox" id="notePin"><span>📌 Anheften</span></label>
+          </div>
+          <div class="row"><span class="hint">Strg + Enter speichert</span><button class="btn primary" type="submit">Notiz speichern</button></div>
         </form>
         <div class="panel">
           <div class="ph">
@@ -142,7 +196,8 @@
             <label class="search"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg>
               <input id="noteSearch" type="search" placeholder="Notizen durchsuchen" aria-label="Notizen durchsuchen"></label>
           </div>
-          <ul class="cards" id="noteList"></ul>
+          <div class="nfilter" id="noteFilter"></div>
+          <ul class="cards ncards" id="noteList"></ul>
         </div>
       </div>
     </section>
@@ -311,11 +366,8 @@
         </div>
         <div class="panel">
           <h3>Startseite</h3>
-          <label class="switch"><input type="checkbox" data-set="homeClock" data-def="1"><span>Uhr, Datum & Begrüßung</span></label>
-          <label class="switch"><input type="checkbox" data-set="homeTasks" data-def="1"><span>„Steht an“ (Aufgaben)</span></label>
-          <label class="switch"><input type="checkbox" data-set="homeNotes" data-def="1"><span>Notizen</span></label>
-          <label class="switch"><input type="checkbox" data-set="homeStats" data-def="1"><span>Zähler (Notizen, Aufgaben …)</span></label>
-          <label class="switch"><input type="checkbox" data-set="homeLog" data-def="1"><span>Befehlsprotokoll</span></label>
+          <p class="dim">Widgets verschieben, ein- und ausblenden, Gesicht-Position und Hintergrund wählen.</p>
+          <button class="btn primary" id="openHomeEdit" type="button">Startseite anpassen</button>
           <label class="switch"><input type="checkbox" data-set="clockSec"><span>Uhr mit Sekunden</span></label>
           <label class="switch"><input type="checkbox" data-set="clock12"><span>12-Stunden-Uhr (AM/PM)</span></label>
         </div>
@@ -475,6 +527,25 @@
             <p class="hint">Autorisierter JavaScript-Ursprung für diese Seite:<br><code id="originCode"></code> <button class="link" id="copyOrigin" type="button">Kopieren</button></p>
           </details>
         </div>
+        <div class="panel hud">
+          <h3>Gmail & Google Kalender</h3>
+          <p class="dim">Jarvis liest deine ungelesenen Mails (nur lesen, er sendet nichts) und deine Termine. Neue Termine kann er per Sprache eintragen.</p>
+          <p class="hint" id="gStatus"></p>
+          <div class="row wrap"><button class="btn primary" id="gConnect" type="button">Gmail & Kalender verbinden</button><button class="btn" id="gTest" type="button">Testen</button></div>
+          <details class="more"><summary>Falls „API nicht aktiviert“ kommt</summary>
+            <p class="hint">In der Google Cloud Console deines Projekts einmal die <a href="https://console.cloud.google.com/apis/library/gmail.googleapis.com" target="_blank" rel="noopener">Gmail API</a> und die <a href="https://console.cloud.google.com/apis/library/calendar-json.googleapis.com" target="_blank" rel="noopener">Google Calendar API</a> aktivieren.</p>
+          </details>
+        </div>
+        <div class="panel hud">
+          <h3>Apple Kalender (iCloud)</h3>
+          <p class="dim">Füge die öffentlichen Kalender-Links aus der iPhone-Kalender-App ein (Kalender → ⓘ → „Öffentlicher Kalender“ → Link teilen). Geladen wird über den PC-Helfer; das iPad zeigt den zuletzt geladenen Stand.</p>
+          <label class="field">Kalender-Links (je Zeile einer)
+            <textarea id="icsUrls" rows="3" placeholder="webcal://p12-caldav.icloud.com/published/2/…" spellcheck="false"></textarea>
+          </label>
+          <div class="row wrap"><button class="btn primary" id="icsSave" type="button">Speichern & laden</button></div>
+          <p class="hint" id="icsStatus"></p>
+          <p class="hint">Erinnerungen (Apple Erinnerungen) bietet Apple nicht als Link an – trag Wichtiges als Termin ein oder sag Jarvis „Neue Aufgabe …“.</p>
+        </div>
         <div class="panel">
           <h3>Dieses Gerät</h3>
           <p class="dim">Jarvis hält eine Arbeitskopie im Browser, damit er auch ohne Netz funktioniert. Die dauerhafte Ablage ist <b>jarvis-data.json</b> in deinem Google Drive.</p>
@@ -495,21 +566,24 @@
   </div>
 </div>
 
-<script src="js/config.js?v=35"></script>
-<script src="js/util.js?v=35"></script>
-<script src="js/auth.js?v=35"></script>
-<script src="js/drive.js?v=35"></script>
-<script src="js/memory.js?v=35"></script>
-<script src="js/notes.js?v=35"></script>
-<script src="js/tasks.js?v=35"></script>
-<script src="js/voice.js?v=35"></script>
-<script src="js/ai.js?v=35"></script>
-<script src="js/helper.js?v=35"></script>
-<script src="js/agent.js?v=35"></script>
-<script src="js/tools.js?v=35"></script>
-<script src="js/face.js?v=35"></script>
-<script src="js/commands.js?v=35"></script>
-<script src="js/ui.js?v=35"></script>
-<script src="js/app.js?v=35"></script>
+<script src="js/config.js?v=36"></script>
+<script src="js/util.js?v=36"></script>
+<script src="js/auth.js?v=36"></script>
+<script src="js/drive.js?v=36"></script>
+<script src="js/memory.js?v=36"></script>
+<script src="js/notes.js?v=36"></script>
+<script src="js/tasks.js?v=36"></script>
+<script src="js/voice.js?v=36"></script>
+<script src="js/ai.js?v=36"></script>
+<script src="js/helper.js?v=36"></script>
+<script src="js/agent.js?v=36"></script>
+<script src="js/tools.js?v=36"></script>
+<script src="js/google.js?v=36"></script>
+<script src="js/ical.js?v=36"></script>
+<script src="js/home.js?v=36"></script>
+<script src="js/face.js?v=36"></script>
+<script src="js/commands.js?v=36"></script>
+<script src="js/ui.js?v=36"></script>
+<script src="js/app.js?v=36"></script>
 </body>
 </html>

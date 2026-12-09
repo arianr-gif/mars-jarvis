@@ -18,6 +18,13 @@
     if (s && s.expiresAt > Date.now()) { token = s.token; expiresAt = s.expiresAt; profile = s.profile || profile; }
   } catch (e) {}
 
+  /* Zusatzrechte (Gmail lesen, Kalender) nur, wenn der Nutzer sie einschaltet */
+  const EXTRA = 'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/calendar.events';
+  const scopes = () => CFG.SCOPES + (ls.get('mj.gextra') === '1' ? ' ' + EXTRA : '');
+  const granted = () => ls.get('mj.granted', '');
+  const has = (short) => granted().includes(short);
+  function connectExtra() { ls.set('mj.gextra', '1'); ls.del('mj.wasConnected'); go(false); }
+  function dropExtra() { ls.del('mj.gextra'); }
   function clientId() { return (ls.get('mj.clientId') || CFG.GOOGLE_CLIENT_ID || '').trim(); }
   function setClientId(id) { ls.set('mj.clientId', (id || '').trim()); client = null; }
   const gisReady = () => !!(window.google && google.accounts && google.accounts.oauth2);
@@ -80,7 +87,7 @@
       sessionStorage.setItem('mj.returnView', location.hash.slice(1) || 'home');
       if (silent) sessionStorage.setItem('mj.silent', '1'); else sessionStorage.removeItem('mj.silent');
     } catch (e) {}
-    const p = new URLSearchParams({ client_id: id, redirect_uri: REDIRECT, response_type: 'token', scope: CFG.SCOPES, include_granted_scopes: 'true', state: nonce });
+    const p = new URLSearchParams({ client_id: id, redirect_uri: REDIRECT, response_type: 'token', scope: scopes(), include_granted_scopes: 'true', state: nonce });
     if (silent) { p.set('prompt', 'none'); if (profile && profile.email) p.set('login_hint', profile.email); }
     else if (!ls.get('mj.wasConnected')) p.set('prompt', 'consent select_account');
     else if (profile && profile.email) p.set('login_hint', profile.email);
@@ -114,6 +121,7 @@
     token = q.get('access_token');
     expiresAt = Date.now() + (Number(q.get('expires_in') || 3600) - 60) * 1000;
     ls.set('mj.wasConnected', '1');
+    ls.set('mj.granted', q.get('scope') || '');
     persist();
     returnResult = { ok: true, silent };
   })();
@@ -143,5 +151,5 @@
   if (!returnResult) silentRefresh();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) silentRefresh(); });
 
-  MJ.Auth = { returnResult: () => returnResult, ready, connect, disconnect, getToken, valid, invalidate, state, clientId, setClientId, on: (f) => listeners.add(f) };
+  MJ.Auth = { connectExtra, dropExtra, has, wantsExtra: () => ls.get('mj.gextra') === '1', returnResult: () => returnResult, ready, connect, disconnect, getToken, valid, invalidate, state, clientId, setClientId, on: (f) => listeners.add(f) };
 })();

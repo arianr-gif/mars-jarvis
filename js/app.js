@@ -18,7 +18,7 @@
     if (push && location.hash !== '#' + view) history.replaceState(null, '', '#' + view);
   }
   $$('.nav-btn').forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
-  document.addEventListener('click', (e) => { const g = e.target.closest('[data-go]'); if (g) show(g.dataset.go); });
+  document.addEventListener('click', (e) => { const g = e.target.closest('[data-go]'); if (g) { show(g.dataset.go); if (g.dataset.settab && typeof showSetTab === 'function') showSetTab(g.dataset.settab); } });
   window.addEventListener('hashchange', () => show(location.hash.slice(1), { push: false }));
 
   /* ---------- Rendern ---------- */
@@ -62,6 +62,9 @@
     if (r.action === 'timer_stop') { const was = Tools.isRinging(); const n = Tools.clear(); return say(text, source, was ? 'Ausgeschaltet.' : n ? `${n} ${n === 1 ? 'Timer' : 'Timer'} gelöscht.` : 'Es läuft gerade kein Timer.', r.lang); }
     if (r.action === 'timer_list') { const l = Tools.list(); return say(text, source, l.length ? l.map((t) => `${t.label || (t.kind === 'alarm' ? 'Wecker' : 'Timer')}: noch ${fmtSecs((t.end - Date.now()) / 1000)}`).join('. ') + '.' : 'Es läuft kein Timer.', r.lang); }
     if (r.action === 'weather') return weatherFlow(text, source, r);
+    if (r.action === 'mail') return mailFlow(text, source, r);
+    if (r.action === 'cal') return calFlow(text, source, r);
+    if (r.action === 'cal_add') return calAddFlow(text, source, r);
     if (r.action === 'web') { const w = window.open(r.url, '_blank', 'noopener'); if (!w) toast(r.reply, { type: 'ok', action: { label: 'Öffnen', fn: () => window.open(r.url, '_blank', 'noopener') }, ms: 9000 }); return say(text, source, r.reply, r.lang); }
     if (r.action === 'repeat') { return lastReply ? Voice.speak(lastReply, r.lang) : say(text, source, 'Ich habe noch nichts gesagt.', r.lang); }
     if (r.action === 'rate') { const v = Math.max(0.6, Math.min(1.4, (Number(S().rate) || 1) + r.dir * 0.15)); setS({ rate: r.dir ? v : 1 }); return say(text, source, r.dir > 0 ? 'Ich spreche jetzt schneller.' : r.dir < 0 ? 'Ich spreche jetzt langsamer.' : 'Ich spreche wieder normal.', r.lang); }
@@ -109,6 +112,42 @@
     const tr = $('#transcript'); tr.classList.remove('interim'); tr.innerHTML = `<span class="you">„${esc(text)}“</span><span class="jr">Ich schaue nach …</span>`;
     try { say(text, source, await Tools.weather(r.city, r.day), r.lang); }
     catch (e) { say(text, source, e.message && /Ort/.test(e.message) ? e.message : 'Ich komme gerade nicht an die Wetterdaten.', r.lang, true); }
+  }
+
+  /* ---------- Mails & Termine ---------- */
+  const working = (text) => { const tr = $('#transcript'); tr.classList.remove('interim'); tr.innerHTML = `<span class="you">„${esc(text)}“</span><span class="jr">Einen Moment …</span>`; };
+  async function mailFlow(text, source, r) {
+    if (!MJ.Google.ready('mail')) return say(text, source, 'Gmail ist noch nicht verbunden. Geh in den Einstellungen auf Konto und Daten und tippe auf „Gmail und Kalender verbinden“.', r.lang, true);
+    working(text);
+    try {
+      const m = await MJ.Google.unread(r.read ? 5 : 3);
+      if (!m.items.length) return say(text, source, 'Du hast keine ungelesenen Mails.', r.lang);
+      const head = `Du hast ${m.total} ungelesene ${m.total === 1 ? 'Mail' : 'Mails'}.`;
+      const list = m.items.slice(0, r.read ? 5 : 3).map((x) => `Von ${x.from}: ${x.subject}${r.read && x.snippet ? '. ' + x.snippet.slice(0, 140) : ''}`).join('. ');
+      say(text, source, `${head} ${list}.`, r.lang);
+    } catch (e) { say(text, source, e.message, r.lang, true); }
+  }
+  async function calFlow(text, source, r) {
+    working(text);
+    try {
+      const res = await MJ.Cal.load(r.days || 7);
+      if (!res.configured && !res.items.length) return say(text, source, 'Es ist noch kein Kalender verbunden. Das geht unter Einstellungen, Konto und Daten.', r.lang, true);
+      const day = new Date(); day.setDate(day.getDate() + (r.offset || 0));
+      let items = r.next ? res.items.filter((e) => e.start > new Date()).slice(0, 1) : res.items.filter((e) => MJ.Cal.sameDay(e.start, day) || (e.allDay && e.start <= day && e.end > day));
+      const when = r.offset === 1 ? 'Morgen' : r.offset === 2 ? 'Übermorgen' : 'Heute';
+      if (r.next) return say(text, source, items.length ? `Dein nächster Termin: ${items[0].title}, ${MJ.Cal.sameDay(items[0].start, new Date()) ? 'heute' : items[0].start.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })} ${items[0].allDay ? 'ganztägig' : 'um ' + MJ.Cal.fmt(items[0]) + ' Uhr'}.` : 'In den nächsten Tagen steht nichts im Kalender.', r.lang);
+      say(text, source, items.length ? `${when} ${items.length === 1 ? 'hast du einen Termin' : `hast du ${items.length} Termine`}: ` + items.map((e) => `${e.allDay ? '' : MJ.Cal.fmt(e) + ' Uhr '}${e.title}`).join(', ') + '.' : `${when} stehen keine Termine im Kalender.`, r.lang);
+    } catch (e) { say(text, source, e.message, r.lang, true); }
+  }
+  async function calAddFlow(text, source, r) {
+    if (!MJ.Google.ready('cal')) return say(text, source, 'Zum Eintragen brauche ich deinen Google Kalender. Verbinde ihn in den Einstellungen unter Konto und Daten.', r.lang, true);
+    working(text);
+    try {
+      await MJ.Google.addEvent(r.title, new Date(r.start), r.minutes || 60, r.allDay);
+      const d = new Date(r.start);
+      say(text, source, `Eingetragen: ${r.title}, ${d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}${r.allDay ? '' : ' um ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr'}.`, r.lang);
+      MJ.Home.refreshSlow();
+    } catch (e) { say(text, source, e.message, r.lang, true); }
   }
 
   /* ---------- Eigene Befehle: Auslöser → Aktion ---------- */
@@ -400,21 +439,71 @@
   }, { capture: true });
 
   /* ---------- Notizen ---------- */
+  let noteColor = '';
   $('#noteForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const i = $('#noteInput');
-    if (Notes.create(i.value)) { i.value = ''; toast('Notiz gespeichert.', { type: 'ok' }); }
+    if (Notes.create(i.value, { color: noteColor, pinned: $('#notePin').checked })) { i.value = ''; $('#notePin').checked = false; toast('Notiz gespeichert.', { type: 'ok' }); }
   });
-  $('#noteInput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) $('#noteForm').requestSubmit(); });
+  $('#noteInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) return $('#noteForm').requestSubmit();
+    if (e.key === 'Enter' && !e.shiftKey) {                          // Liste/Checkliste automatisch fortsetzen
+      const ta = e.target, pos = ta.selectionStart, line = ta.value.slice(0, pos).split('\n').pop();
+      const m = line.match(/^(\s*(?:[-*] \[[ xX]\] |[-*•] ))(.*)$/);
+      if (m) {
+        e.preventDefault();
+        if (!m[2].trim()) { ta.setRangeText('', pos - line.length, pos, 'end'); return; }
+        const ins = '\n' + m[1].replace(/\[[xX]\]/, '[ ]');
+        ta.setRangeText(ins, pos, pos, 'end');
+      }
+    }
+  });
+  $$('.ntools .nt[data-ins], .ntools .nt[data-wrap]').forEach((b) => b.addEventListener('click', () => {
+    const ta = $('#noteInput'), s0 = ta.selectionStart, s1 = ta.selectionEnd;
+    if (b.dataset.wrap) { const w = b.dataset.wrap, sel = ta.value.slice(s0, s1) || 'Text'; ta.setRangeText(w + sel + w, s0, s1, 'select'); }
+    else { const ins = b.dataset.ins, ls = ta.value.lastIndexOf('\n', s0 - 1) + 1; ins === '#' ? ta.setRangeText('#', s0, s0, 'end') : ta.setRangeText(ins, ls, ls, 'end'); }
+    ta.focus();
+  }));
+  $('#noteColors').addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (!b) return; noteColor = b.dataset.c; $$('#noteColors [data-c]').forEach((x) => x.classList.toggle('on', x === b)); });
+  // Diktieren: Spracherkennung schreibt direkt in die Notiz
+  let dict = null;
+  $('#noteDictate').addEventListener('click', () => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return toast('Dieser Browser kann nicht diktieren. Nimm Edge oder Chrome.', { type: 'err' });
+    if (dict) { dict.stop(); return; }
+    const wasWake = Voice.isWake(); if (wasWake) Voice.stopWake();
+    dict = new SR(); dict.lang = S().lang || 'de-DE'; dict.continuous = true; dict.interimResults = false;
+    $('#noteDictate').classList.add('on'); $('#noteDictate').textContent = '⏹ Stopp';
+    dict.onresult = (ev) => { const ta = $('#noteInput'); for (let k = ev.resultIndex; k < ev.results.length; k++) if (ev.results[k].isFinal) { const t = ev.results[k][0].transcript.trim(); ta.value += (ta.value && !/\s$/.test(ta.value) ? ' ' : '') + t.charAt(0).toUpperCase() + t.slice(1) + '.'; } };
+    dict.onend = () => { dict = null; $('#noteDictate').classList.remove('on'); $('#noteDictate').textContent = '🎤 Diktieren'; if (wasWake) Voice.startWake(); };
+    try { dict.start(); } catch (e) { dict = null; }
+  });
   $('#noteSearch').addEventListener('input', () => UI.notes());
+  $('#noteFilter').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-f]'); if (!b) return;
+    const f = b.dataset.f, v = b.dataset.v || '';
+    if (f === 'all') UI.noteFilter({ tag: '', pinned: false, color: '' });
+    else if (f === 'pin') UI.noteFilter({ pinned: !b.classList.contains('on') });
+    else if (f === 'tag') UI.noteFilter({ tag: b.classList.contains('on') ? '' : v });
+    else if (f === 'color') UI.noteFilter({ color: b.classList.contains('on') ? '' : v });
+  });
+  const COLOR_ORDER = ['', 'blue', 'green', 'yellow', 'orange', 'red', 'purple'];
   $('#noteList').addEventListener('click', async (e) => {
+    const tg = e.target.closest('.tag'); if (tg) { UI.noteFilter({ tag: tg.dataset.tag.toLowerCase() }); return; }
+    const ck = e.target.closest('input[type=checkbox][data-line]');
+    if (ck) { Notes.toggleCheck(ck.closest('[data-id]').dataset.id, Number(ck.dataset.line)); return; }
     const b = e.target.closest('[data-act]'); if (!b) return;
     const id = b.closest('[data-id]').dataset.id;
     const n = Memory.get().notes.find((x) => x.id === id); if (!n) return;
-    if (b.dataset.act === 'edit') {
+    const act = b.dataset.act;
+    if (act === 'edit') {
       const v = await modal({ title: 'Notiz bearbeiten', value: n.text });
       if (v !== null && v.trim()) { Notes.edit(id, v); toast('Notiz aktualisiert.', { type: 'ok' }); }
-    } else {
+    } else if (act === 'pin') { Notes.togglePin(id); }
+    else if (act === 'color') { const c = COLOR_ORDER[(COLOR_ORDER.indexOf(n.color || '') + 1) % COLOR_ORDER.length]; Notes.set(id, { color: c }); }
+    else if (act === 'read') { Voice.unlock(); Voice.speak(Notes.speakable(n.text), 'de'); }
+    else if (act === 'copy') { try { await navigator.clipboard.writeText(n.text); toast('Kopiert.', { type: 'ok' }); } catch (x) { toast('Kopieren nicht möglich.', { type: 'err' }); } }
+    else if (act === 'del') {
       const undo = Notes.remove(id);
       toast('Notiz gelöscht.', { action: { label: 'Rückgängig', fn: undo } });
     }
@@ -813,6 +902,45 @@
   setTimeout(checkUpdate, 4000);
   setInterval(() => { if (document.hidden) checkUpdate(); }, 10 * 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+
+  /* ---------- Startseite: Widgets ---------- */
+  MJ.Home.wire();
+  MJ.Home.refreshFast(); MJ.Home.refreshSlow();
+  Memory.on(() => MJ.Home.refreshFast());
+  setInterval(() => MJ.Home.refreshFast(), 30000);
+  setInterval(() => { if (!document.hidden) MJ.Home.refreshSlow(); }, 5 * 60000);
+  $('#openHomeEdit').addEventListener('click', () => { show('home'); MJ.Home.setEditing(true); });
+  $('#wShopForm').addEventListener('submit', (e) => { e.preventDefault(); const v = $('#wShopIn').value.trim(); if (!v) return; v.split(/\s*,\s*/).filter(Boolean).forEach((x) => Tasks.add('🛒 ' + x.charAt(0).toUpperCase() + x.slice(1), 'low')); $('#wShopIn').value = ''; });
+  $('#wShop').addEventListener('change', (e) => { const li = e.target.closest('[data-id]'); if (li) setTimeout(() => Tasks.complete(li.dataset.id), 250); });
+  $('#wQuick').addEventListener('click', (e) => { const b = e.target.closest('[data-run]'); if (b) execute(b.dataset.run, 'typed'); });
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-act=calSetup]')) { show('settings'); showSetTab('acct'); } });
+
+  /* ---------- Gmail, Google Kalender, Apple Kalender ---------- */
+  function fillGoogle() {
+    const ok = Auth.valid(), m = Auth.has('gmail'), c = Auth.has('calendar');
+    $('#gStatus').textContent = !ok ? 'Erst oben mit Google anmelden.' : m && c ? '✓ Gmail und Kalender sind verbunden.' : Auth.wantsExtra() ? 'Zugriff noch nicht erteilt – bitte nochmal verbinden und alle Häkchen setzen.' : 'Noch nicht verbunden.';
+    $('#gConnect').textContent = m && c ? 'Neu verbinden' : 'Gmail & Kalender verbinden';
+    $('#icsUrls').value = (Memory.vault().ics || '').split(/\s+/).filter(Boolean).join('\n');
+  }
+  $('#gConnect').addEventListener('click', () => { try { Auth.connectExtra(); } catch (e) { toast(e.message, { type: 'err' }); } });
+  $('#gTest').addEventListener('click', async () => {
+    try {
+      const parts = [];
+      if (MJ.Google.ready('mail')) { const m = await MJ.Google.unread(1); parts.push(`Gmail ✓ (${m.total} ungelesen)`); }
+      if (MJ.Google.ready('cal')) { const d = new Date(), e = await MJ.Google.events(d, new Date(d.getTime() + 7 * 86400000)); parts.push(`Kalender ✓ (${e.length} Termine diese Woche)`); }
+      toast(parts.length ? parts.join(' · ') : 'Noch nicht verbunden.', { type: parts.length ? 'ok' : 'err', ms: 6000 });
+    } catch (e) { toast(e.message, { type: 'err', ms: 9000 }); }
+  });
+  $('#icsSave').addEventListener('click', async () => {
+    const urls = $('#icsUrls').value.split(/\s+/).map((u) => u.trim()).filter((u) => /^(webcal|https?):\/\//i.test(u));
+    Memory.setVault('ics', urls.join(' '));
+    $('#icsStatus').textContent = urls.length ? 'Lade …' : 'Keine Links gespeichert.';
+    if (!urls.length) return;
+    if (!Helper.configured()) { $('#icsStatus').textContent = 'Gespeichert. Zum Laden muss der PC-Helfer verbunden sein (Reiter „PC & Apps“).'; return; }
+    try { const r = await MJ.Cal.load(14); $('#icsStatus').textContent = r.errs.length ? r.errs.join(' ') : `✓ ${r.items.length} Termine in den nächsten 14 Tagen geladen.`; MJ.Home.refreshSlow(); }
+    catch (e) { $('#icsStatus').textContent = e.message; }
+  });
+  fillGoogle(); Auth.on(fillGoogle);
 
   // Sicherheitsnetz: ausstehende Änderungen regelmäßig und beim Verlassen speichern
   setInterval(() => { if (Memory.info().dirty && Auth.valid()) Memory.saveMemory().catch(() => {}); }, 60000);
