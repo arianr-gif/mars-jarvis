@@ -439,7 +439,9 @@
     $('#aiModel').value = s.aiModel || '';
     $('#aiModel').placeholder = AI.PROVIDERS[p].model;
     $('#aiKey').value = '';
-    $('#aiKey').placeholder = AI.getKey(p) ? '✓ Schlüssel gespeichert (zum Ändern neu einfügen)' : 'Schlüssel hier einfügen';
+    const nk = !!AI.PROVIDERS[p].nokey;
+    $('#aiKey').placeholder = nk ? 'Kein Schlüssel nötig' : AI.getKey(p) ? '✓ Schlüssel gespeichert (zum Ändern neu einfügen)' : 'Schlüssel hier einfügen';
+    $('#aiKey').disabled = nk;
     const a = $('#aiGet'); a.href = AI.PROVIDERS[p].link; a.textContent = AI.PROVIDERS[p].link.replace('https://', '');
     $('#setEngine').value = ['device', 'gemini'].includes(s.engine) ? s.engine : 'auto';
     $('#setGVoice').value = s.geminiVoice || 'Charon';
@@ -463,9 +465,9 @@
     const k = $('#aiKey').value.trim();
     if (k) AI.setKey(AI.provider(), k);
     fillAI();
-    if (!AI.getKey()) { toast('Bitte zuerst den API-Schlüssel einfügen.', { type: 'err' }); return; }
+    if (!AI.getKey()) { toast('Bitte zuerst den API-Schlüssel einfügen – oder wähle „Pollinations“, das braucht keinen.', { type: 'err', ms: 7000 }); return; }
     const b = $('#aiTest'); b.disabled = true; b.textContent = 'Teste …';
-    try { await AI.test(); toast(`${AI.PROVIDERS[AI.provider()].name} ist verbunden. Frag Jarvis jetzt etwas!`, { type: 'ok', ms: 5000 }); }
+    try { const r = await AI.test(); const u = AI.PROVIDERS[r.provider || AI.provider()].name; toast(r.provider && r.provider !== AI.provider() ? `${AI.PROVIDERS[AI.provider()].name} geht gerade nicht – Jarvis weicht auf ${u} aus und antwortet.` : `${u} ist verbunden. Frag Jarvis jetzt etwas!`, { type: 'ok', ms: 6000 }); }
     catch (e) { toast(e.message, { type: 'err', ms: 8000 }); }
     b.disabled = false; b.textContent = 'Verbindung testen';
   });
@@ -561,6 +563,17 @@
       .then(() => { syncMuteUI(); fillSettings(); applyPersona(); mountAvatar(); if (back && back.ok && !back.silent) toast('Mit Google Drive verbunden. Gedächtnis geladen.', { type: 'ok' }); })
       .catch((e) => toast(e.message, { type: 'err' }));
   } else UI.sync(Auth.state().wasConnected ? 'expired' : 'local');
+
+  // Als App installieren (PWA): eigenes Fenster am PC, eigenes Symbol
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  let installEv = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEv = e; });
+  window.addEventListener('appinstalled', () => { installEv = null; toast('Jarvis ist als App installiert. Du findest ihn im Startmenü.', { type: 'ok', ms: 6000 }); });
+  $('#pwaInstall').addEventListener('click', async () => {
+    if (window.matchMedia('(display-mode: standalone)').matches) { toast('Du bist schon in der App.', { type: 'ok' }); return; }
+    if (installEv) { installEv.prompt(); try { await installEv.userChoice; } catch (e) {} installEv = null; return; }
+    toast('Dein Browser bietet das gerade nicht per Knopf an. Nimm das Menü „…“ → „Apps“ → „Diese Website als App installieren“.', { ms: 9000 });
+  });
 
   // Sicherheitsnetz: ausstehende Änderungen regelmäßig und beim Verlassen speichern
   setInterval(() => { if (Memory.info().dirty && Auth.valid()) Memory.saveMemory().catch(() => {}); }, 60000);

@@ -214,7 +214,10 @@
     const fav = persona() === 'stella' ? femaleRe(base, lang) : maleRe(base, lang);
     const same = all.filter((v) => v.lang.toLowerCase().replace('_', '-') === lang);
     const fam = all.filter((v) => v.lang.toLowerCase().startsWith(base));
-    return same.find((v) => fav.test(v.name)) || fam.find((v) => fav.test(v.name)) || same[0] || fam[0] || null;
+    // Beste Gratis-Stimmen zuerst: „Natural/Online“ (Edge auf Windows) klingen fast wie echte Menschen
+    const nat = (v) => /natural|online|neural/i.test(v.name);
+    return same.find((v) => fav.test(v.name) && nat(v)) || fam.find((v) => fav.test(v.name) && nat(v)) ||
+      same.find((v) => fav.test(v.name)) || fam.find((v) => fav.test(v.name)) || same.find(nat) || fam.find(nat) || same[0] || fam[0] || null;
   }
 
   /* ---------- Sprechwarteschlange: satzweise, flüssig, unterbrechbar ---------- */
@@ -310,7 +313,7 @@
   }
 
   function noteTtsFail(e) {
-    ttsFailUntil = Date.now() + 90000; // kurz auf Gerätestimme ausweichen
+    ttsFailUntil = Date.now() + (e && e.status === 429 ? 900000 : 90000); // Limit erreicht: 15 Min Gerätestimme, sonst kurz
     if (!ttsWarned) {
       ttsWarned = true;
       fire('error', e && e.status === 429 ? 'Die Gemini-Stimme hat ihr Limit erreicht – Jarvis nimmt kurz die Gerätestimme.' : 'Die Gemini-Stimme ist gerade nicht erreichbar – Jarvis nimmt die Gerätestimme.');

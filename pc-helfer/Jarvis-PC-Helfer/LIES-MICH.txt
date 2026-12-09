@@ -16,6 +16,10 @@ Aktionen (feste Liste im Helfer)
   "Pause", "naechster Titel", "vorheriger Titel", "sperre den PC", "zeig den Desktop".
 - Mehr kann Jarvis nicht ausloesen. (Fenster schliessen gibt es bewusst nicht: Es wuerde Jarvis selbst schliessen.)
 
+Version 5: Jarvis als eigene App
+- JARVIS-APP.bat doppelklicken: legt "Jarvis" auf den Desktop und ins Startmenue. Eigenes Fenster ohne Browser-Leiste
+  (nutzt Chrome oder Edge im Hintergrund, aber du siehst nur Jarvis). Rechtsklick -> An Taskleiste anheften.
+
 Version 4: Alles per Namen, Autostart
 - "Oeffne <Name>": findet jetzt AUTOMATISCH jedes installierte Programm (wie die Windows-Suche), jedes Steam-Spiel und jedes
   Epic-Spiel - ohne Eintrag in apps.json. Eintraege in apps.json haben Vorrang (z. B. eigene Kurznamen).

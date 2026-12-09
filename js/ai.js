@@ -9,20 +9,22 @@
 
   const PROVIDERS = {
     gemini: { name: 'Google Gemini', model: 'gemini-3.5-flash-lite', link: 'https://aistudio.google.com/apikey' },
-    claude: { name: 'Anthropic Claude', model: 'claude-haiku-5-5', link: 'https://console.anthropic.com/settings/keys' }
+    claude: { name: 'Anthropic Claude', model: 'claude-haiku-5-5', link: 'https://console.anthropic.com/settings/keys' },
+    groq: { name: 'Groq (gratis)', model: 'llama-3.3-70b-versatile', link: 'https://console.groq.com/keys', url: 'https://api.groq.com/openai/v1/chat/completions' },
+    pollinations: { name: 'Pollinations (gratis, ohne Schlüssel)', model: 'openai-fast', link: 'https://pollinations.ai', url: 'https://text.pollinations.ai/openai', nokey: true }
   };
 
   let ctrl = null;
   let history = []; // { role:'user'|'assistant', text }
 
   function keys() { try { return JSON.parse(ls.get(KEYS, '{}')) || {}; } catch (e) { return {}; } }
-  const getKey = (p) => (keys()[p || provider()] || '').trim();
+  const getKey = (p) => { p = p || provider(); return PROVIDERS[p].nokey ? 'frei' : (keys()[p] || '').trim(); };
   function setKey(p, k) { const o = keys(); k = String(k || '').trim(); if (k) o[p] = k; else delete o[p]; ls.set(KEYS, JSON.stringify(o)); }
   const provider = () => (PROVIDERS[S().aiProvider] ? S().aiProvider : 'gemini');
   // Diese Modelle antworten im Streaming nicht zuverlässig (hängen) – dann lieber das schnelle Standardmodell
   const HANGS = new Set(['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-2.5-flash']);
-  const model = () => { const m = (S().aiModel || '').trim(); return m && !(provider() === 'gemini' && HANGS.has(m)) ? m : PROVIDERS[provider()].model; };
-  const configured = () => !!getKey() && S().aiOn !== false;
+  const model = (p) => { p = p || provider(); const m = p === provider() ? (S().aiModel || '').trim() : ''; return m && !(p === 'gemini' && HANGS.has(m)) ? m : PROVIDERS[p].model; };
+  const configured = () => S().aiOn !== false; // Pollinations läuft ohne Schlüssel – es gibt immer ein Gehirn
 
   function systemPrompt() {
     const p = MJ.Auth.state().profile;
@@ -66,7 +68,7 @@
     const n = PROVIDERS[p].name;
     if (status === 401 || status === 403 || /api key|api_key|permission|authentication|unauthor/i.test(msg)) return `${n} lehnt den Schlüssel ab. Prüfe den API-Schlüssel in den Einstellungen.`;
     if (status === 429 || /quota|rate|overloaded|exhausted/i.test(msg)) return `${n} meldet: zu viele Anfragen oder Limit erreicht. Warte einen Moment und versuche es noch einmal.`;
-    if (status === 404 || /model/i.test(msg) && /not found|unsupported|invalid/i.test(msg)) return `${n} kennt das Modell „${model()}“ nicht. Trage in den Einstellungen ein anderes Modell ein oder leere das Feld.`;
+    if (status === 404 || /model/i.test(msg) && /not found|unsupported|invalid/i.test(msg)) return `${n} kennt das Modell „${model(p)}“ nicht. Trage in den Einstellungen ein anderes Modell ein oder leere das Feld.`;
     if (status >= 500) return `${n} hat gerade ein Problem. Versuche es gleich noch einmal.`;
     return `${n}: ${msg || 'Anfrage fehlgeschlagen (' + status + ').'}`;
   }
@@ -81,7 +83,7 @@
 
   async function streamGemini(msgs, sys, onChunk, signal) {
     const k = getKey('gemini');
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model())}:streamGenerateContent?alt=sse`, {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model('gemini'))}:streamGenerateContent?alt=sse`, {
       method: 'POST', signal,
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': k },
       body: JSON.stringify({
@@ -105,7 +107,7 @@
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST', signal,
       headers: { 'Content-Type': 'application/json', 'x-api-key': k, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-      body: JSON.stringify({ model: model(), max_tokens: 700, system: sys, stream: true, messages: msgs.map((m) => ({ role: m.role, content: m.text })) })
+      body: JSON.stringify({ model: model('claude'), max_tokens: 700, system: sys, stream: true, messages: msgs.map((m) => ({ role: m.role, content: m.text })) })
     });
     if (!res.ok) return fail(res, 'claude');
     let any = false;
@@ -116,29 +118,71 @@
     if (!any) throw Object.assign(new Error('Claude hat nichts geantwortet.'), { apiError: true });
   }
 
+  /* OpenAI-kompatible Anbieter (Groq, Pollinations) */
+  async function streamOAI(p, msgs, sys, onChunk, signal) {
+    const P = PROVIDERS[p];
+    const headers = { 'Content-Type': 'application/json' };
+    if (!P.nokey) headers.Authorization = 'Bearer ' + getKey(p);
+    const res = await fetch(P.url, {
+      method: 'POST', signal, headers,
+      body: JSON.stringify({ model: model(p), stream: true, max_tokens: 700, temperature: 0.8, messages: [{ role: 'system', content: sys }, ...msgs.map((m) => ({ role: m.role, content: m.text }))] })
+    });
+    if (!res.ok) return fail(res, p);
+    let any = false;
+    await sse(res, (j) => {
+      if (j.error) { const e = new Error(friendly(j.error.code || 0, j.error.message || '', p)); e.apiError = true; throw e; }
+      const d = j.choices && j.choices[0] && j.choices[0].delta;
+      if (d && d.content) { any = true; onChunk(d.content); }
+    });
+    if (!any) throw Object.assign(new Error(`${P.name} hat nichts geantwortet.`), { apiError: true });
+  }
+
   /* ---------- Frage stellen ---------- */
-  async function ask(text, onChunk) {
-    abort();
-    const p = provider();
-    if (!getKey(p)) throw new Error('Kein API-Schlüssel hinterlegt. Trage ihn unter Einstellungen → KI-Gehirn ein.');
+  // Reihenfolge: gewählter Anbieter → andere mit Schlüssel → Pollinations (gratis). Bei Limit/Fehler springt Jarvis zum nächsten.
+  function chain() {
+    const first = provider();
+    const out = [first];
+    ['gemini', 'groq', 'claude'].forEach((p) => { if (!out.includes(p) && getKey(p)) out.push(p); });
+    if (!out.includes('pollinations')) out.push('pollinations');
+    return out.filter((p) => !!getKey(p));
+  }
+  async function askOne(p, msgs, onChunk) {
     ctrl = new AbortController();
     const my = ctrl;
-    let timedOut = false, got = false;
+    let timedOut = false, got = false, full = '';
     const timer = setTimeout(() => { if (!got) { timedOut = true; try { my.abort(); } catch (e) {} } }, 20000); // keine Antwort → nicht ewig laden
-    const msgs = [...history.slice(-12), { role: 'user', text }];
-    let full = '';
     try {
-      await (p === 'claude' ? streamClaude : streamGemini)(msgs, systemPrompt(), (c) => { got = true; clearTimeout(timer); full += c; onChunk(c); }, my.signal);
+      const run = p === 'claude' ? streamClaude : p === 'gemini' ? streamGemini : (m, sy, oc, sg) => streamOAI(p, m, sy, oc, sg);
+      await run(msgs, systemPrompt(), (c) => { got = true; clearTimeout(timer); full += c; onChunk(c); }, my.signal);
+      return { full };
     } catch (e) {
       clearTimeout(timer);
-      if (timedOut) throw new Error(`${PROVIDERS[p].name} antwortet nicht. Prüfe Schlüssel und Modell (Modellfeld am besten leer lassen) und die Internetverbindung.`);
-      if (my.signal.aborted) { remember(text, full); return full; }
-      if (e && e.apiError) throw e;
-      throw new Error(navigator.onLine === false ? 'Kein Internet – die KI braucht eine Verbindung.' : `Keine Verbindung zu ${PROVIDERS[p].name}. Prüfe das Internet.`);
+      if (!timedOut && my.signal.aborted) return { full, aborted: true };
+      const err = timedOut ? new Error(`${PROVIDERS[p].name} antwortet nicht.`)
+        : (e && e.apiError) ? e
+        : new Error(navigator.onLine === false ? 'Kein Internet – die KI braucht eine Verbindung.' : `Keine Verbindung zu ${PROVIDERS[p].name}. Prüfe das Internet.`);
+      err.got = got; err.full = full;
+      throw err;
     } finally { clearTimeout(timer); if (ctrl === my) ctrl = null; }
-    remember(text, full);
-    return full;
   }
+  async function ask(text, onChunk) {
+    abort();
+    const msgs = [...history.slice(-12), { role: 'user', text }];
+    let firstErr = null;
+    for (const p of chain()) {
+      try {
+        const r = await askOne(p, msgs, onChunk);
+        remember(text, r.full); used = p;
+        if (p !== provider() && p !== lastFallback) { lastFallback = p; try { MJ.util.toast(`${PROVIDERS[provider()].name} geht gerade nicht – Jarvis nutzt ${PROVIDERS[p].name}.`, { ms: 5000 }); } catch (e) {} }
+        return r.full;
+      } catch (e) {
+        if (!firstErr) firstErr = e;
+        if (e.got) { remember(text, e.full); throw e; } // mitten in der Antwort abgebrochen: nicht neu anfangen
+      }
+    }
+    throw firstErr || new Error('Keine KI erreichbar.');
+  }
+  let lastFallback = null, used = null;
   function remember(q, a) {
     if (!a.trim()) return;
     history.push({ role: 'user', text: q }, { role: 'assistant', text: a.trim() });
@@ -152,7 +196,7 @@
     let out = '';
     await ask('Antworte nur mit dem Wort: bereit.', (c) => (out += c));
     reset();
-    return out.trim();
+    return { text: out.trim(), provider: used };
   }
 
   MJ.AI = { PROVIDERS, provider, model, getKey, setKey, configured, ask, abort, reset, test };

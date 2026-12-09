@@ -280,7 +280,7 @@
           <p class="dim">Alles, was kein fester Befehl ist, beantwortet die KI – mit Jarvis’ Stimme, Satz für Satz.</p>
           <label class="switch"><input type="checkbox" id="aiOn"><span>KI antwortet auf alles andere</span></label>
           <label class="field">Anbieter
-            <select id="aiProvider"><option value="gemini">Google Gemini (kostenloser Schlüssel möglich)</option><option value="claude">Anthropic Claude</option></select>
+            <select id="aiProvider"><option value="pollinations">Pollinations – gratis, ohne Schlüssel</option><option value="groq">Groq – gratis mit Schlüssel (sehr schnell)</option><option value="gemini">Google Gemini (kostenloser Schlüssel möglich)</option><option value="claude">Anthropic Claude</option></select>
           </label>
           <label class="field">API-Schlüssel (bleibt nur auf diesem Gerät)
             <input id="aiKey" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Schlüssel hier einfügen">
@@ -329,6 +329,13 @@
         </div>
 
         <div class="panel">
+          <h3>Jarvis als App</h3>
+          <p class="hint">Jarvis läuft dann in einem eigenen Fenster ohne Browser-Leiste, mit eigenem Symbol in der Taskleiste.</p>
+          <div class="row"><button class="btn primary" id="pwaInstall" type="button">Als App installieren</button></div>
+          <p class="hint" id="pwaHint">Am PC in Edge oder Chrome: oben rechts Menü „…“ → „Apps“ → „Diese Website als App installieren“. Oder nimm die Datei JARVIS-APP.bat aus dem PC-Helfer.</p>
+        </div>
+
+        <div class="panel">
           <h3>PC-Helfer</h3>
           <p class="dim">Damit Jarvis auf deinem PC Programme und Spiele öffnen kann („Jarvis, öffne Roblox“). Nur am PC in Edge oder Chrome, nicht am iPad.</p>
           <p class="hint">1. <a href="pc-helfer/Jarvis-PC-Helfer.zip" download>PC-Helfer herunterladen</a> und entpacken. 2. START.bat doppelklicken. 3. Den angezeigten Schlüssel hier einfügen.</p>
@@ -363,19 +370,19 @@
   </div>
 </div>
 
-<script src="js/config.js?v=16"></script>
-<script src="js/util.js?v=16"></script>
-<script src="js/auth.js?v=16"></script>
-<script src="js/drive.js?v=16"></script>
-<script src="js/memory.js?v=16"></script>
-<script src="js/notes.js?v=16"></script>
-<script src="js/tasks.js?v=16"></script>
-<script src="js/voice.js?v=16"></script>
-<script src="js/ai.js?v=16"></script>
-<script src="js/helper.js?v=16"></script>
-<script src="js/face.js?v=16"></script>
-<script src="js/commands.js?v=16"></script>
-<script src="js/ui.js?v=16"></script>
-<script src="js/app.js?v=16"></script>
+<script src="js/config.js?v=17"></script>
+<script src="js/util.js?v=17"></script>
+<script src="js/auth.js?v=17"></script>
+<script src="js/drive.js?v=17"></script>
+<script src="js/memory.js?v=17"></script>
+<script src="js/notes.js?v=17"></script>
+<script src="js/tasks.js?v=17"></script>
+<script src="js/voice.js?v=17"></script>
+<script src="js/ai.js?v=17"></script>
+<script src="js/helper.js?v=17"></script>
+<script src="js/face.js?v=17"></script>
+<script src="js/commands.js?v=17"></script>
+<script src="js/ui.js?v=17"></script>
+<script src="js/app.js?v=17"></script>
 </body>
 </html>
