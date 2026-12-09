@@ -23,6 +23,15 @@ CHAT_FILE = os.path.join(HERE, "chat_id.txt")
 TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 DRY = os.environ.get("DRY_RUN") == "1"
 
+# Stundenplan des Sohnes (Montag = 0 … Freitag = 4). Mehrere Blöcke pro Tag möglich.
+SCHULE = {
+    0: [("8:15", "13:00")],
+    1: [("8:00", "12:15")],
+    2: [("8:00", "18:00")],
+    3: [("8:00", "12:15"), ("13:00", "16:00")],
+    4: [("8:00", "12:15")],
+}
+
 WOCHENTAG = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
 MONAT = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
 WETTER = {
@@ -131,6 +140,36 @@ def events_today():
     return [t for _, t in sorted(set(out))]
 
 
+def free_day(day):
+    """Ferien oder Feiertag in Bayern? (OpenHolidays API) → Name, sonst None."""
+    q = urllib.parse.urlencode({"countryIsoCode": "DE", "subdivisionCode": "DE-BY", "languageIsoCode": "DE",
+                                "validFrom": day.isoformat(), "validTo": day.isoformat()})
+    for kind in ("SchoolHolidays", "PublicHolidays"):
+        try:
+            items = json.loads(get(f"https://openholidaysapi.org/{kind}?{q}"))
+        except Exception as e:
+            print("Ferien-Abfrage fehlgeschlagen:", e)
+            continue
+        for it in items:
+            if not it.get("nationwide", True) and "DE-BY" not in [x.get("code") for x in it.get("subdivisions", [])]:
+                continue
+            names = it.get("name") or []
+            return (names[0].get("text") if names else "") or ("Ferien" if kind == "SchoolHolidays" else "Feiertag")
+    return None
+
+
+def school_today():
+    now = dt.datetime.now(TZ)
+    plan = SCHULE.get(now.weekday())
+    if not plan:
+        return None
+    free = free_day(now.date())
+    if free:
+        return f"🎒 Heute keine Schule für deinen Sohn – {free}."
+    blocks = " und ".join(f"{a}–{b}" for a, b in plan)
+    return f"🎒 Schule deines Sohnes heute: {blocks} Uhr."
+
+
 def chat_id():
     cid = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
     if cid:
@@ -160,6 +199,12 @@ def main():
         print("Wetter fehlgeschlagen:", e)
         msg.append("Das Wetter konnte ich heute leider nicht abrufen.")
     msg.append("")
+    try:
+        sch = school_today()
+        if sch:
+            msg += [sch, ""]
+    except Exception as e:
+        print("Schule fehlgeschlagen:", e)
     try:
         ev = events_today()
     except Exception as e:
